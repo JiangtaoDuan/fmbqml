@@ -23,11 +23,11 @@ def test_multiple_break_result_getters_return_nested_copies():
     }
     model._joint_test_results = {"joint_lr_profile": np.array([1.0, 2.0])}
 
-    estimated = MultiBreakResults(model._joint_results).to_dict()
-    tested = MultiBreakResults(model._joint_test_results).to_dict()
-    estimated["breakpoints"][0] = 999
-    estimated["ic_path"][0]["estimated_breakpoints"][0] = 999
-    tested["joint_lr_profile"][0] = 999.0
+    estimated = MultiBreakResults(model._joint_results)
+    tested = MultiBreakResults(model._joint_test_results)
+    estimated.breakpoints[0] = 999
+    estimated.ic_path.at[0, "estimated_breakpoints"][0] = 999
+    tested._results["joint_lr_profile"][0] = 999.0
 
     assert model._joint_results["breakpoints"] == [5, 10]
     assert model._joint_results["ic_path"][0]["estimated_breakpoints"] == [5]
@@ -165,30 +165,3 @@ def test_ic_path_property_returns_dataframe_and_independent_copy():
     new_ic_path = MultiBreakResults(model._joint_results).ic_path
     assert new_ic_path.loc[0, "IC"] == 10.0
     assert new_ic_path.loc[2, "estimated_breakpoints"] == [20, 50]
-
-
-def test_multiple_break_to_dict_can_omit_diagnostic_paths():
-    result = MultiBreakResults({
-        "test_type": "mqml_joint",
-        "breakpoints": [10, 20],
-        "n_breaks": 2,
-        "ic_path": [
-            {"m": 0, "IC": 10.0},
-            {"m": 1, "IC": 8.0},
-            {"m": 2, "IC": 7.0},
-        ],
-        "simulated_statistics": np.arange(100, dtype=float),
-    })
-
-    full = result.to_dict()
-    compact = result.to_dict(include_diagnostics=False)
-
-    assert "ic_path" in full
-    assert "simulated_statistics" in full
-    assert "ic_path" not in compact
-    assert "simulated_statistics" not in compact
-    assert compact["breakpoints"] == [10, 20]
-    assert compact["n_breaks"] == 2
-
-    with pytest.raises(TypeError, match="include_diagnostics"):
-        result.to_dict(include_diagnostics=1)

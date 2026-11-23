@@ -1,15 +1,18 @@
 """Sphinx configuration for the fmbqml documentation."""
 
-import sys
 from pathlib import Path
+import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+
+import fmbqml  # noqa: E402
 
 project = "fmbqml"
 author = "Liting Chen, Jiangtao Duan, and Xu Han"
-copyright = "2026, Liting Chen, Jiangtao Duan, and Xu Han"
-release = "0.1.7"
+year = "2026"
+copyright = f"{year}, {author}"
+release = fmbqml.__version__
 version = release
 
 extensions = [
@@ -18,6 +21,7 @@ extensions = [
     "sphinx.ext.napoleon",
     "sphinx.ext.intersphinx",
     "sphinx.ext.viewcode",
+    "sphinx.ext.mathjax",
 ]
 
 autosummary_generate = True
@@ -45,3 +49,18 @@ html_theme = "furo"
 html_title = f"{project} {release} documentation"
 html_static_path = []
 exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
+
+
+def _expand_api_navigation(app, pagename, templatename, context, doctree):
+    """Include API sections and members in Furo's expandable navigation."""
+    from furo.navigation import get_navigation_tree
+
+    if "toctree" in context:
+        tree = context["toctree"](
+            collapse=False, titles_only=False, maxdepth=6, includehidden=True
+        )
+        context["furo_navigation_tree"] = get_navigation_tree(tree)
+
+
+def setup(app):
+    app.connect("html-page-context", _expand_api_navigation, priority=600)

@@ -41,7 +41,7 @@ def test_lr_test_runs_and_returns_result(monkeypatch):
 
     result = model.lr_test(alpha=0.05, classify=False)
     assert isinstance(result, SingleBreakResults)
-    result = result.to_dict()
+    result = result._results
 
     assert isinstance(result, dict)
     assert result["test_type"] == "lr_test"
@@ -89,7 +89,7 @@ def test_lr_test_rejects_and_classifies(monkeypatch):
 
     result = model.lr_test(alpha=0.05, classify=True)
     assert isinstance(result, SingleBreakResults)
-    result = result.to_dict()
+    result = result._results
 
     assert bool(result["reject_null"]) is True
     assert result["breakpoint"] is not None
@@ -112,7 +112,7 @@ def test_lr_test_non_rejection_keeps_candidate(monkeypatch):
 
     result = model.lr_test(alpha=0.05, classify=True)
     assert isinstance(result, SingleBreakResults)
-    result = result.to_dict()
+    result = result._results
 
     assert bool(result["reject_null"]) is False
     assert result["breakpoint"] is None

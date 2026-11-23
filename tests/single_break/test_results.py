@@ -1,7 +1,6 @@
 """Tests for single-break result objects and reporting."""
 
 import numpy as np
-import pytest
 
 import fmbqml.single_break.model as qml_module
 from fmbqml import SingleBreakQML, SingleBreakResults
@@ -21,9 +20,9 @@ def test_single_break_result_getter_returns_nested_copies():
         "classification_criteria": [{"condition": "original"}],
     }
 
-    returned = SingleBreakResults(model._get_active_results()).to_dict()
-    returned["candidate_breaks"][0] = 999
-    returned["classification_criteria"][0]["condition"] = "changed"
+    returned = SingleBreakResults(model._get_active_results())
+    returned.candidate_breaks[0] = 999
+    returned.classification_criteria[0]["condition"] = "changed"
 
     assert model._test_results["candidate_breaks"][0] == 5
     assert model._test_results["classification_criteria"][0]["condition"] == "original"
@@ -161,36 +160,9 @@ def test_single_result_snapshot_survives_model_update():
     assert result.breakpoint is not None
     assert result.reject_null is None
     original = result.qml_values.copy()
-    exported = result.to_dict()
-    exported["qml_profile"][:] = 0
+    exported = result.qml_values
+    exported[:] = 0
     np.testing.assert_array_equal(result.qml_values, original)
     model.set_parameters(trim_ratio=0.2)
     np.testing.assert_array_equal(result.qml_values, original)
     assert str(result.summary())
-
-
-def test_single_break_to_dict_can_omit_diagnostic_arrays():
-    result = SingleBreakResults({
-        "test_type": "lr_test",
-        "breakpoint": 10,
-        "candidate_breakpoint": 10,
-        "candidate_breaks": np.array([5, 6, 7, 8, 9, 10]),
-        "lr_profile": np.arange(6, dtype=float),
-        "qml_profile": np.arange(6, dtype=float) + 1,
-        "test_statistic": 12.5,
-    })
-
-    full = result.to_dict()
-    compact = result.to_dict(include_diagnostics=False)
-
-    assert "candidate_breaks" in full
-    assert "lr_profile" in full
-    assert "qml_profile" in full
-    assert "candidate_breaks" not in compact
-    assert "lr_profile" not in compact
-    assert "qml_profile" not in compact
-    assert compact["breakpoint"] == 10
-    assert compact["test_statistic"] == 12.5
-
-    with pytest.raises(TypeError, match="include_diagnostics"):
-        result.to_dict(include_diagnostics="false")

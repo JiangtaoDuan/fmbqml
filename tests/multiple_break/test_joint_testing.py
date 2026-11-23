@@ -31,7 +31,7 @@ def test_joint_methods_use_object_trim_ratio_by_default(monkeypatch):
 
     result = model.estimate_breaks_jointly(min_break=0, classify=False)
     assert isinstance(result, MultiBreakResults)
-    result = result.to_dict()
+    result = result._results
 
     assert result["trim_ratio"] == 0.2
     assert result["min_segment_length"] == 16
@@ -86,12 +86,12 @@ def test_multibreak_public_joint_test_api(monkeypatch):
         classify=False,
     )
     assert isinstance(result, MultiBreakResults)
-    result = result.to_dict()
+    result = result._results
 
     assert result["reject_null"] is True
     assert result["breakpoints"] == [13, 27]
     assert result["estimated_factors"] == 2
-    stored_result = MultiBreakResults(model._joint_test_results).to_dict()
+    stored_result = model._joint_test_results
     assert stored_result["test_statistic"] == 20.0
 
 
@@ -139,7 +139,7 @@ def test_prespecified_lr_can_skip_classification(monkeypatch):
 
     result = model.joint_sup_lr_test(n_breaks=1, classify=False)
     assert isinstance(result, MultiBreakResults)
-    result = result.to_dict()
+    result = result._results
 
     assert "break_types" not in result
 

@@ -8,6 +8,6 @@ build:
       - python -m pip install --upgrade pip
       - python -m pip install -e ".[docs]"
 sphinx:
-  configuration: docs/conf.py
+  configuration: docs/source/conf.py
   builder: html
   fail_on_warning: true

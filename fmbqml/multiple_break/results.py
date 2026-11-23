@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Any
 import pandas as pd
 
 import fmbqml.utils as U
-from fmbqml.utils.formatting import _DisplayDict
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -24,38 +23,6 @@ class MultiBreakResults:
     def _get(self, key: str, default: Any = None) -> Any:
         """Internal lookup for display methods; not a public mapping API."""
         return self._results.get(key, default)
-
-    def to_dict(self, include_diagnostics: bool = True) -> dict[str, Any]:
-        """Return an independent dictionary containing the stored results.
-
-        Parameters
-        ----------
-        include_diagnostics : bool, default=True
-            If True, include diagnostic paths and arrays. If False, omit
-            potentially large diagnostic data while retaining the principal
-            estimation or test results.
-
-        Returns
-        -------
-        dict
-            A deep copy of the stored results. The returned dictionary is
-            independent of this result object.
-
-        Notes
-        -----
-        The returned dictionary displays one top-level field per line.
-        """
-        include_diagnostics = U.validate_boolean(
-            include_diagnostics, "include_diagnostics"
-        )
-        if include_diagnostics:
-            results = deepcopy(self._results)
-        else:
-            excluded = {'ic_path', 'simulated_statistics'}
-            results = deepcopy({
-                key: value for key, value in self._results.items() if key not in excluded
-            })
-        return _DisplayDict(results)
 
     @property
     def test_type(self) -> str | None:
@@ -407,7 +374,7 @@ class MultiBreakResults:
                 result.pop(key, None)
         return deepcopy(U.format_multi_break_result_summary(result))
 
-    def plot_mqml_profile(
+    def plot_ic_path(
             self,
             figsize: tuple[int, int] = (8, 4),
             plot_loss: bool = True,
@@ -443,8 +410,8 @@ class MultiBreakResults:
             information-criterion path is unavailable.
         """
         if self._get("test_type") != "mqml_joint":
-            raise ValueError("plot_mqml_profile() requires a result from estimate_breaks_jointly().")
-        return U.plot_mqml_profile(
+            raise ValueError("plot_ic_path() requires a result from estimate_breaks_jointly().")
+        return U.plot_ic_path(
             result=self._results, figsize=figsize, plot_loss=plot_loss,
             save_path=save_path, show=show,
         )

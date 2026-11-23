@@ -15,6 +15,11 @@ Related paper section: Section 5.1.
 import numpy as np
 
 from fmbqml import MultiBreakQML
+from fmbqml.datasets import (
+    sim_mixed,
+    sim_rotational,
+    sim_singular_indep,
+)
 
 print("\n" + "=" * 72)
 print("Multiple-break estimation and joint LR testing with fmbqml")
@@ -23,30 +28,13 @@ print("=" * 72)
 # 5.1. Generate the multiple-break panel
 print("\n[1/5] Generating the multiple-break panel...")
 
-# Use the fixed random stream used for this simulation example.
-rng = np.random.RandomState(42)
-T, N, r0 = 600, 100, 3
-rho = 0.7
-true_breakpoints = [150, 300, 450]
 
-# Factor innovations have variance I; the initial factor has stationary variance 1/(1-rho^2).
-u = rng.standard_normal((T, r0))
-F = np.zeros((T, r0))
-F[0, :] = u[0, :] / np.sqrt(1.0 - rho**2)
-for t in range(1, T):
-    F[t, :] = rho * F[t - 1, :] + u[t, :]
-
-# Idiosyncratic errors are independent standard normal across time and units.
-E = rng.standard_normal((T, N))
-loadings = [
-    rng.normal(scale=np.sqrt(1.0 / r0), size=(N, r0))
-    for _ in range(4)
-]
-boundaries = [0, *true_breakpoints, T]
-X = np.empty((T, N))
-for regime, loading in enumerate(loadings):
-    start, end = boundaries[regime:regime + 2]
-    X[start:end, :] = F[start:end, :] @ loading.T + E[start:end, :]
+X, breakpoints= sim_singular_indep(
+    n_samples=600, n_features=100, n_factors=3,
+    tau=[0.25, 0.50, 0.75], rho=0.7,
+    random_state=np.random.RandomState(42),
+)
+print(f"True breakpoints: {breakpoints} (number of breaks: {len(breakpoints)})")
 
 # 5.1. Jointly estimate the number and locations of breakpoints
 print("\n[2/5] Jointly estimating the number and locations of breakpoints...")
@@ -97,5 +85,79 @@ print(joint_lr_result.summary())
 # Appendix B. Figure 5: Multiple-break IC and QML-loss profiles
 print("\n[5/5] Displaying the multiple-break diagnostic profiles...")
 
-joint_results.plot_mqml_profile(show=True)
+joint_results.plot_ic_path(show=True)
 
+
+
+# ---------------------------------------------------------------------
+# Additional example 1: multiple rotational breaks
+# ---------------------------------------------------------------------
+print("\nAdditional example: multiple rotational breaks")
+
+X_rot, rotational_breakpoints = sim_rotational(
+    n_samples=600,
+    n_features=100,
+    n_factors=3,
+    tau=[1/3, 2/3],
+    rho=0.7,
+    noise_std=1.0,
+    random_state=2025,
+)
+
+print(
+    f"True rotational breakpoints: {rotational_breakpoints} "
+    f"(number of breaks: {len(rotational_breakpoints)})"
+)
+
+rotational_multi_model = MultiBreakQML(
+    X_rot,
+    max_break=5,
+    max_factors=15,
+    factor_criterion="IC1",
+    trim_ratio=0.10,
+)
+
+rotational_multi_result = rotational_multi_model.estimate_breaks_jointly(
+    min_break=0,
+    classify=True,
+)
+print(rotational_multi_result.summary())
+
+
+# ---------------------------------------------------------------------
+# Additional example 2: mixed singular and rotational breaks
+# ---------------------------------------------------------------------
+print("\nAdditional example: mixed singular and rotational breaks")
+
+X_mixed, mixed_breakpoints = sim_mixed(
+    n_samples=1200,
+    n_features=100,
+    n_factors=3,
+    tau=[1/3, 2/3],
+    break_types=["singular", "rotational"],
+    method="shift",
+    rho=0.7,
+    shift_std=1.0,
+    noise_std=1.0,
+    random_state=2026,
+)
+
+print(
+    f"True mixed breakpoints: {mixed_breakpoints} "
+    f"(number of breaks: {len(mixed_breakpoints)})"
+)
+print("True break types: ['singular', 'rotational']")
+
+mixed_multi_model = MultiBreakQML(
+    X_mixed,
+    max_break=5,
+    max_factors=15,
+    factor_criterion="IC2",
+    trim_ratio=0.10,
+)
+
+mixed_multi_result = mixed_multi_model.estimate_breaks_jointly(
+    min_break=0,
+    classify=True,
+)
+print(mixed_multi_result.summary())

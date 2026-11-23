@@ -49,7 +49,7 @@ def test_joint_estimate_warns_when_max_break_too_large(monkeypatch):
         )
 
     assert isinstance(result, MultiBreakResults)
-    result = result.to_dict()
+    result = result._results
 
     assert result["breakpoints"] == []
     assert result["n_breaks"] == 0
@@ -76,7 +76,7 @@ def test_joint_estimate_runs_and_returns_result(monkeypatch):
         classify=False,
     )
     assert isinstance(result, MultiBreakResults)
-    result = result.to_dict()
+    result = result._results
 
     assert isinstance(result, dict)
     assert result["test_type"] == "mqml_joint"
@@ -110,7 +110,7 @@ def test_joint_estimate_dataframe_break_labels(monkeypatch):
         classify=False,
     )
     assert isinstance(result, MultiBreakResults)
-    result = result.to_dict()
+    result = result._results
 
     assert result["break_labels"] == [index[19], index[49]]
 
@@ -136,7 +136,7 @@ def test_joint_estimate_no_breakpoint_string(monkeypatch):
         classify=True,
     )
     assert isinstance(result, MultiBreakResults)
-    result = result.to_dict()
+    result = result._results
 
     assert result["breakpoints"] == []
     assert "break_labels" not in result
@@ -144,7 +144,7 @@ def test_joint_estimate_no_breakpoint_string(monkeypatch):
     assert "break_types" not in result
 
 
-def test_plot_mqml_profile_after_joint_estimation(monkeypatch):
+def test_plot_ic_path_after_joint_estimation(monkeypatch):
     plt = pytest.importorskip("matplotlib.pyplot")
 
     X = generate_panel_data(T=80, N=12)
@@ -167,7 +167,7 @@ def test_plot_mqml_profile_after_joint_estimation(monkeypatch):
         classify=False,
     )
 
-    fig, ax = MultiBreakResults(model._joint_results).plot_mqml_profile(show=False)
+    fig, ax = MultiBreakResults(model._joint_results).plot_ic_path(show=False)
 
     assert fig is not None
     assert ax is not None
@@ -209,7 +209,7 @@ def test_joint_estimate_with_classification(monkeypatch):
         classify=True,
     )
     assert isinstance(result, MultiBreakResults)
-    result = result.to_dict()
+    result = result._results
 
     assert result["breakpoints"] == [20, 50]
     assert result["break_types"] == ["Type 1 (Singular)", "Type 2 (Rotational)"]

@@ -174,7 +174,7 @@ def _find_column(df: pd.DataFrame, candidates: list[str]):
     return None
 
 
-def plot_mqml_profile(
+def plot_ic_path(
         result: dict[str, Any],
         figsize: tuple[int, int] = (8, 4),
         plot_loss: bool = True,

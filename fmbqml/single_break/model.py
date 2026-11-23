@@ -30,8 +30,9 @@ class SingleBreakQML:
     using quasi-maximum likelihood methods. The class provides functionality for validating panel data input, estimating
     the number of latent factors, computing factor estimates, performing likelihood ratio tests for structural breaks,
     estimating the most likely breakpoint location, and classifying the type of break. In addition to break detection,
-    the class also includes utility methods for summarizing test results, retrieving estimated factors and loadings,
-    and updating model data or parameters for repeated analysis. LR test results
+    the class also includes methods for retrieving estimated factors and loadings
+    and updating model data or parameters for repeated analysis. Analysis methods
+    return result objects for summaries and other result access. LR test results
     and direct breakpoint-estimation results are stored separately.
     """
 

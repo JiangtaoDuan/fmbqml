@@ -12,9 +12,8 @@ Related paper section: Section 4.1.
 # Requires fmbqml and numpy.
 # Run: python examples/single_break.py
 
-import numpy as np
-
 from fmbqml import SingleBreakQML
+from fmbqml.datasets import sim_singular_shift
 
 print("\n" + "=" * 72)
 print("Single-break estimation and testing with fmbqml")
@@ -23,31 +22,12 @@ print("=" * 72)
 # 4.1. Generate the single-break panel
 print("\n[1/7] Generating the single-break panel...")
 
-rng = np.random.default_rng(2024)
-T, N, r0 = 300, 100, 3
-rho = 0.5
-true_breakpoint = 100
-
-# The factor process is stationary: Var(f_1) = I and Var(u_t) = (1-rho^2)I.
-u = rng.normal(0.0, np.sqrt(1.0 - rho**2), size=(T, r0))
-F = np.zeros((T, r0))
-F[0, :] = rng.normal(0.0, 1.0, size=r0)
-for t in range(1, T):
-    F[t, :] = rho * F[t - 1, :] + u[t, :]
-
-# Generate the pre-break and post-break loading matrices and idiosyncratic errors.
-Lambda1 = rng.normal(0.0, 1.0, size=(N, r0))
-Lambda2 = Lambda1 + rng.normal(0.0, 1.0, size=(N, r0))
-E = rng.normal(0.0, np.sqrt(r0), size=(T, N))
-
-# The observed panel follows the one-break factor model.
-X = np.empty((T, N))
-X[:true_breakpoint, :] = (
-    F[:true_breakpoint, :] @ Lambda1.T + E[:true_breakpoint, :]
+X, breakpoints = sim_singular_shift(
+    n_samples=300, n_features=100, n_factors=3,
+    tau=1/3, rho=0.5, random_state=2024,
 )
-X[true_breakpoint:, :] = (
-    F[true_breakpoint:, :] @ Lambda2.T + E[true_breakpoint:, :]
-)
+print(f"True breakpoints: {breakpoints} (number of breaks: {len(breakpoints)})")
+true_breakpoint = breakpoints[0]
 
 # 4.1. Initialize `SingleBreakQML` and perform the LR test
 print("\n[2/7] Performing the single-break LR test (Monte Carlo critical value)...")
@@ -95,8 +75,11 @@ print(qml_result.summary())
 # 4.1. Construct the no-break control panel
 print("\n[5/7] Constructing the no-break control panel...")
 
-# Keep the same factors, first-regime loadings, and idiosyncratic errors.
-X_null = F @ Lambda1.T + E
+# Reuse the seed to pair factors, initial loadings and errors with the break panel.
+X_null, null_breakpoints = sim_singular_shift(
+    n_samples=300, n_features=100, n_factors=3,
+    tau=None, rho=0.5, random_state=2024,
+)
 
 # 4.1. Test the no-break control panel
 print("\n[6/7] Testing the no-break control panel...")
@@ -127,3 +110,37 @@ qml_result.plot_qml_profile(
 
 null_result.plot_lr_profile(show=True)
 
+
+
+# ---------------------------------------------------------------------
+# Additional example: Type 2 (rotational) single break
+# ---------------------------------------------------------------------
+print("\nAdditional example: single rotational break")
+print("Generating a panel with one rotational loading change...")
+
+from fmbqml.datasets import sim_rotational
+
+X_rot, rotational_breakpoints = sim_rotational(
+    n_samples=600,
+    n_features=100,
+    n_factors=3,
+    tau=1/2,
+    rho=0.5,
+    noise_std=1.0,
+    random_state=2025,
+)
+
+print(
+    f"True rotational breakpoints: {rotational_breakpoints} "
+    f"(number of breaks: {len(rotational_breakpoints)})"
+)
+
+rotational_model = SingleBreakQML(
+    X_rot,
+    trim_ratio=0.30,
+    max_factors=10,
+    factor_criterion="IC2",
+)
+
+rotational_result = rotational_model.estimate_breakpoint(classify=True)
+print(rotational_result.summary())

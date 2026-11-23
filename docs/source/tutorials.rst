@@ -1,0 +1,791 @@
+Tutorials
+=========
+
+.. _tutorial-quickstart:
+
+Quickstart
+----------
+
+Generate a panel, estimate a single breakpoint, and inspect the result:
+
+.. code-block:: python
+
+   from fmbqml import SingleBreakQML
+   from fmbqml.datasets import sim_singular_shift
+
+   X, true_breakpoints = sim_singular_shift(random_state=2024)
+   model = SingleBreakQML(X)
+   result = model.estimate_breakpoint(classify=False)
+
+   print(result)
+   print(result.summary())
+
+For your own data, pass a NumPy array or pandas DataFrame with time
+observations in rows and cross-sectional units in columns.
+
+Advanced usage
+--------------
+
+Explore the sections below for :ref:`single-break analysis <tutorial-single>`,
+:ref:`multiple-break analysis <tutorial-multiple>`,
+:ref:`data generation <tutorial-data>`, and
+:ref:`the FRED-MD application <tutorial-fred>`. The :doc:`api`
+describes the available parameters and methods.
+
+.. _tutorial-single:
+
+Single-break analysis
+~~~~~~~~~~~~~~~~~~~~~
+
+``SingleBreakQML`` provides two complementary procedures:
+
+* ``lr_test()`` tests the null hypothesis of no structural break against a
+  single-break alternative.
+* ``estimate_breakpoint()`` estimates a breakpoint directly under the
+  assumption that one break is present; it does not perform an LR test.
+
+Generate data and initialize the model
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The following example generates a panel with a singular loading change at
+one-third of the sample.
+
+.. code-block:: python
+
+   from fmbqml import SingleBreakQML
+   from fmbqml.datasets import sim_singular_shift
+
+   X, true_breakpoints = sim_singular_shift(
+       n_samples=300,
+       n_features=100,
+       n_factors=3,
+       tau=1 / 3,
+       rho=0.5,
+       random_state=2024,
+   )
+   true_breakpoint = true_breakpoints[0]
+
+   model = SingleBreakQML(
+       X,
+       trim_ratio=0.30,
+       max_factors=10,
+       factor_criterion="IC2",
+   )
+
+The input matrix has ``T`` rows and ``N`` columns. Breakpoint positions are
+one-based: a breakpoint ``k`` separates observations ``1, ..., k`` from
+observations ``k + 1, ..., T``.
+
+Likelihood-ratio testing
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Run the LR test as follows:
+
+.. code-block:: python
+
+   result = model.lr_test(
+       alpha=0.01,
+       classify=True,
+       n_sim=5000,
+       random_state=12345,
+       n_jobs=1,
+   )
+
+   print(result)
+   print(result.summary())
+
+The null hypothesis is
+
+.. math::
+
+   H_0: \text{no structural break},
+
+against the alternative of one structural break. Critical values are
+approximated by Monte Carlo simulation. ``n_sim`` controls the number of
+replications, while ``random_state`` makes the simulation reproducible.
+``n_jobs=-1`` uses all available CPU cores; set it to a positive integer to
+limit parallel workers.
+
+Candidate and accepted breakpoints
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The result object distinguishes the location selected under H1 from a break
+accepted by the test:
+
+* ``result.candidate_breakpoint`` is the location maximizing the LR profile,
+  regardless of the test decision.
+* ``result.breakpoint`` is populated only when the null hypothesis is
+  rejected; otherwise it is ``None``.
+* ``result.break_type`` contains the classification for the accepted
+  breakpoint when classification is available.
+
+The candidate should not be described as an accepted break when the test
+does not reject the null. The detailed summary reports the candidate under
+H1 even in that case.
+
+Extract statistics and plot the profile
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Result objects expose the principal quantities as attributes. The stored
+LR profile can be plotted without rerunning the test.
+
+.. code-block:: python
+
+   statistic = result.test_statistic
+   critical_value = result.critical_value
+   rejected = result.reject_null
+
+   fig, ax = result.plot_lr_profile(
+       true_break=true_breakpoint,
+       show=True,
+   )
+
+The plotting method returns the Matplotlib figure and axes. Set ``show=False``
+to suppress display while retaining the returned objects; ``save_path`` can
+be used to save the figure.
+
+Direct QML breakpoint estimation
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+If the analysis assumes that one break exists and the goal is to estimate its
+location rather than test for its presence, call ``estimate_breakpoint()``:
+
+.. code-block:: python
+
+   qml_result = model.estimate_breakpoint(classify=True)
+   print(qml_result.summary())
+
+   estimated_breakpoint = qml_result.breakpoint
+   estimated_type = qml_result.break_type
+   fig, ax = qml_result.plot_qml_profile(
+       true_break=true_breakpoint,
+       show=True,
+   )
+
+The QML estimate and the LR test answer different questions. The direct QML
+procedure estimates a location under a one-break specification; the LR test
+assesses evidence against the no-break null.
+
+No-break control
+^^^^^^^^^^^^^^^^
+
+A no-break control can be generated by setting ``tau=None``. Reusing the
+same integer seed in the shift-based generator pairs the factors, initial
+loadings, and idiosyncratic errors for the one-break and no-break panels.
+
+.. code-block:: python
+
+   X_null, _ = sim_singular_shift(
+       n_samples=300,
+       n_features=100,
+       n_factors=3,
+       tau=None,
+       rho=0.5,
+       random_state=2024,
+   )
+
+   null_model = SingleBreakQML(
+       X_null,
+       trim_ratio=0.30,
+       max_factors=10,
+       factor_criterion="IC2",
+   )
+   null_result = null_model.lr_test(
+       alpha=0.01,
+       classify=False,
+       n_sim=5000,
+       random_state=12345,
+       n_jobs=1,
+   )
+   print(null_result.summary())
+
+Failure to reject the no-break null means that the test does not provide
+sufficient evidence of a structural break at the selected significance
+level. It does not prove that no structural change exists.
+
+.. _tutorial-multiple:
+
+Multiple-break analysis
+~~~~~~~~~~~~~~~~~~~~~~~
+
+``MultiBreakQML`` provides joint QML estimation of the number and locations
+of breaks, as well as joint sup-LR testing for a prespecified number of
+breaks. These procedures have different inferential roles and should not be
+confused.
+
+Generate data and initialize the model
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The example below generates a panel with three singular breaks.
+
+.. code-block:: python
+
+   from fmbqml import MultiBreakQML
+   from fmbqml.datasets import sim_singular_indep
+
+   X, true_breakpoints = sim_singular_indep(
+       n_samples=600,
+       n_features=100,
+       n_factors=3,
+       tau=[0.25, 0.50, 0.75],
+       rho=0.7,
+       random_state=42,
+   )
+
+   model = MultiBreakQML(
+       X,
+       max_break=5,
+       max_factors=15,
+       factor_criterion="IC1",
+       trim_ratio=0.10,
+   )
+
+Joint QML estimation
+^^^^^^^^^^^^^^^^^^^^
+
+Call ``estimate_breaks_jointly()`` to select the number and locations of
+breaks using the information criterion.
+
+.. code-block:: python
+
+   estimate = model.estimate_breaks_jointly(
+       min_break=0,
+       classify=True,
+   )
+
+   print(estimate)
+   print(estimate.summary())
+
+   print(estimate.n_breaks)
+   print(estimate.breakpoints)
+   print(estimate.break_types)
+
+The default ``min_break=0`` allows the no-break specification to be selected.
+Set ``min_break`` to a positive integer only when the application requires a
+minimum number of breaks. The result's ``ic_path`` attribute provides the
+information-criterion values used for model comparison.
+
+.. code-block:: python
+
+   ic_table = estimate.ic_path
+   print(ic_table)
+
+   fig, ax = estimate.plot_ic_path(show=True)
+
+The plot is based on the stored estimation path and does not rerun the
+optimization.
+
+Joint sup-LR testing
+^^^^^^^^^^^^^^^^^^^^
+
+Use ``joint_sup_lr_test()`` when the number of breaks under the alternative
+is specified in advance.
+
+.. code-block:: python
+
+   test = model.joint_sup_lr_test(
+       n_breaks=3,
+       alpha=0.05,
+       n_sim=2000,
+       random_state=12345,
+       classify=True,
+       n_jobs=1,
+   )
+
+   print(test)
+   print(test.summary())
+
+   candidate_breakpoints = test.candidate_breakpoints
+   accepted_breakpoints = test.breakpoints
+
+For a joint sup-LR test, ``candidate_breakpoints`` contains the locations
+selected under the alternative hypothesis (H1). ``breakpoints`` contains
+the accepted locations only when the no-break null is rejected; otherwise,
+it is empty. The detailed summary retains the candidate locations even when
+the null is not rejected.
+
+Choosing the trimming ratio
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``trim_ratio`` determines the minimum admissible regime length through
+``ceil(T * trim_ratio)``. It therefore restricts how close two adjacent
+breakpoints can be. Choose the value with the intended number of breaks and
+the sample size in mind. A configuration is infeasible if it cannot provide
+the required minimum length to every regime.
+
+The two procedures answer different questions: joint QML estimation selects
+a model using an information criterion, whereas the joint sup-LR test
+compares the no-break null with an alternative containing exactly
+``n_breaks`` breaks.
+
+.. _tutorial-data:
+
+Simulated data generation
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``fmbqml.datasets`` module provides four public functions for generating
+panel data from high-dimensional factor models with singular, rotational,
+and mixed loading changes.
+
+Common arguments and defaults
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The four generators use the following default sample dimensions:
+
++----------------+----------------+
+| Argument       | Default        |
++================+================+
+| ``n_samples``  | ``300``        |
++----------------+----------------+
+| ``n_features`` | ``100``        |
++----------------+----------------+
+| ``n_factors``  | ``3``          |
++----------------+----------------+
+| ``rho``        | ``0.5``        |
++----------------+----------------+
+| ``random_state`` | ``None``     |
++----------------+----------------+
+
+The arguments have the following meanings:
+
+* ``n_samples``: number of time observations, denoted by :math:`T`.
+* ``n_features``: number of cross-sectional units, denoted by :math:`N`.
+* ``n_factors``: number of common factors.
+* ``tau``: break fraction or an increasing sequence of break fractions.
+  A fraction :math:`\tau` corresponds to the integer location
+  :math:`\lfloor T\tau \rfloor`.
+* ``rho``: autoregressive coefficient of the common factors. It must lie
+  strictly between -1 and 1.
+* ``noise_std``: standard deviation of the idiosyncratic errors. It must be
+  finite and nonnegative. If omitted, its default depends on the generator
+  and, for ``sim_mixed``, on ``method``.
+* ``random_state``: a nonnegative integer seed, a NumPy ``Generator``, a NumPy
+  ``RandomState``, or ``None``. An integer seed makes the generated panel
+  reproducible. A supplied generator is advanced in place.
+
+Break fractions must be strictly increasing and lie in :math:`(0, 1)`.
+Each regime must contain at least two observations. The returned breakpoint
+positions exclude the sample endpoint and use one-based observation
+positions: a breakpoint :math:`k` separates observations
+:math:`1,\ldots,k` from :math:`k+1,\ldots,T`.
+
+The number of factors cannot exceed the number of features. When breaks are
+requested, ``n_features`` must be strictly greater than ``n_factors``.
+
+For the singular and rotational generators, ``tau=None`` or an empty
+sequence produces a no-break panel. ``sim_mixed`` requires at least two
+breaks and does not support a no-break design.
+
+Singular loading changes: shift mechanism
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``sim_singular_shift()`` generates a singular break by perturbing the loading
+matrix from the preceding regime. The standard deviation of each loading
+perturbation is controlled by ``shift_std`` (default ``1.0``).
+
+If ``noise_std`` is omitted, the standard deviation of the idiosyncratic
+errors is :math:`\sqrt{r}`, where :math:`r` is ``n_factors``.
+
+.. code-block:: python
+
+   from fmbqml.datasets import sim_singular_shift
+
+   X, breakpoints = sim_singular_shift(
+       n_samples=300,
+       n_features=100,
+       n_factors=3,
+       tau=0.5,
+       rho=0.5,
+       shift_std=1.0,
+       random_state=42,
+   )
+
+Singular loading changes: independent mechanism
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``sim_singular_indep()`` draws the loading matrix independently for each
+regime. This generator uses a distinct fixed data-generating design:
+factor innovations have unit variance and loading entries have variance
+:math:`1/r`, where :math:`r` is ``n_factors``. These scales are fixed
+internally rather than exposed as additional user-tunable parameters.
+
+If ``noise_std`` is omitted, the standard deviation of the idiosyncratic
+errors is ``1``.
+
+.. code-block:: python
+
+   from fmbqml.datasets import sim_singular_indep
+
+   X, breakpoints = sim_singular_indep(
+       n_samples=300,
+       n_features=100,
+       n_factors=3,
+       tau=[1 / 3, 2 / 3],
+       rho=0.5,
+       random_state=42,
+   )
+
+Rotational loading changes
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``sim_rotational()`` changes the loading matrix through a nonsingular
+transformation. This can change the orientation or scale of individual
+loading vectors while preserving the loading matrix's column space. A
+user-supplied ``rotation_matrix`` must be finite and nonsingular; it need not be
+orthogonal. The same supplied matrix is applied at each rotational
+breakpoint. If it is omitted, a nonsingular transformation is generated
+internally at each break. An identity matrix is rejected when a break is
+requested.
+
+If ``noise_std`` is omitted, the standard deviation of the idiosyncratic
+errors is :math:`\sqrt{r}`.
+
+.. code-block:: python
+
+   from fmbqml.datasets import sim_rotational
+
+   X, breakpoints = sim_rotational(
+       n_samples=600,
+       n_features=100,
+       n_factors=3,
+       tau=1 / 2,
+       rho=0.5,
+       noise_std=1.0,
+       random_state=2025,
+   )
+
+Mixed loading changes
+^^^^^^^^^^^^^^^^^^^^^
+
+``sim_mixed()`` combines singular and rotational loading changes. The
+``tau`` and ``break_types`` are required and must have the same length and
+ordering. ``break_types`` must be a list or tuple. At least two breakpoints
+are required, and both ``"singular"`` and ``"rotational"`` must appear at
+least once in ``break_types``.
+
+The ``method`` argument (default ``"shift"``) determines how singular
+loading changes are generated:
+
+* ``method="shift"`` perturbs the preceding regime's loading matrix.
+* ``method="independent"`` draws a new loading matrix independently at each
+  singular break, using the fixed independent-loading design.
+
+If ``noise_std`` is omitted, its default is :math:`\sqrt{r}` for
+``method="shift"`` and ``1`` for ``method="independent"``. The optional
+``rotation_matrix`` is used at each rotational break; if omitted, a new
+nonsingular transformation is generated at each rotational break.
+
+.. code-block:: python
+
+   from fmbqml.datasets import sim_mixed
+
+   X, breakpoints = sim_mixed(
+       n_samples=1200,
+       n_features=100,
+       n_factors=3,
+       tau=[1 / 3, 2 / 3],
+       break_types=["singular", "rotational"],
+       method="shift",
+       rho=0.7,
+       shift_std=1.0,
+       noise_std=1.0,
+       random_state=2026,
+   )
+
+Return values
+^^^^^^^^^^^^^
+
+Each generator returns a two-element tuple:
+
+* ``X``: a NumPy array with shape ``(n_samples, n_features)``. Time
+  observations are in rows and cross-sectional units are in columns.
+* ``breakpoints``: a list of true breakpoint positions, excluding the sample
+  endpoint. The number of breaks can be obtained using
+  ``len(breakpoints)``.
+
+For example:
+
+.. code-block:: python
+
+   from fmbqml.datasets import sim_singular_shift
+
+   X, breakpoints = sim_singular_shift(
+       n_samples=600,
+       n_features=100,
+       n_factors=3,
+       tau=[0.25, 0.50, 0.75],
+       random_state=42,
+   )
+
+   n_breaks = len(breakpoints)
+
+Choosing a generator
+^^^^^^^^^^^^^^^^^^^^
+
++---------------------------+-----------------------------+------------------------------+
+| Generator                 | Loading change              | Typical use                  |
++===========================+=============================+==============================+
+| ``sim_singular_shift``    | Perturb previous loadings   | Singular breaks with a       |
+|                           |                             | controllable shift scale     |
++---------------------------+-----------------------------+------------------------------+
+| ``sim_singular_indep``    | Independent regime loadings | Singular breaks under an     |
+|                           |                             | independent-loading design   |
++---------------------------+-----------------------------+------------------------------+
+| ``sim_rotational``        | Nonsingular transformation  | Changes within the same      |
+|                           |                             | loading column space         |
++---------------------------+-----------------------------+------------------------------+
+| ``sim_mixed``             | Both mechanisms             | Multiple breaks of different |
+|                           |                             | types                        |
++---------------------------+-----------------------------+------------------------------+
+
+Data-generating processes and fixed settings
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The generators use a common factor-model structure:
+
+.. math::
+
+   X_t = \Lambda_j F_t + e_t, \qquad t \in \mathcal{T}_j,
+
+where :math:`\Lambda_j` is the loading matrix in regime :math:`\mathcal{T}_j`.
+
+The public arguments control the sample dimensions, break locations, factor
+persistence, and selected aspects of the loading and error generation.
+Other distributional choices define the baseline DGPs and are fixed by the
+implementation.
+
+**Singular Shift DGP.** The initial loading matrix has independent standard
+normal entries,
+
+.. math::
+
+   \lambda_{ik}^{(1)} \sim N(0,1).
+
+At each break, the next loading matrix is obtained by adding an independent
+Gaussian perturbation to the preceding matrix,
+
+.. math::
+
+   \Lambda_{j+1}=\Lambda_j+\Delta_j, \qquad
+   (\Delta_j)_{ik}\sim N(0,\sigma_\Delta^2).
+
+Here, :math:`\sigma_\Delta` is the standard deviation controlled by the
+``shift_std`` argument. The factors follow a stationary Gaussian
+AR(1) process,
+
+.. math::
+
+   F_t=\rho F_{t-1}+u_t, \qquad
+   u_t\sim N\!\left(0,(1-\rho^2)I_r\right),
+
+with :math:`F_1\sim N(0,I_r)`. Thus, each factor has unit marginal variance.
+Unless ``noise_std`` is supplied, the idiosyncratic errors are independent
+Gaussian draws with standard deviation :math:`\sqrt{r}`, where
+:math:`r=\texttt{n\_factors}`.
+
+**Singular Independent DGP.** The loading matrices are generated independently
+across regimes, with independent entries
+
+.. math::
+
+   \lambda_{ik}^{(j)}\sim N(0,1/r).
+
+The factors follow a stationary Gaussian AR(1) process with unit-variance
+innovations,
+
+.. math::
+
+   F_t=\rho F_{t-1}+u_t, \qquad u_t\sim N(0,I_r),
+
+and stationary initialization
+:math:`F_1\sim N\!\left(0,(1-\rho^2)^{-1}I_r\right)`.
+Unless ``noise_std`` is supplied, the idiosyncratic errors are independent
+standard normal draws.
+
+**Rotational DGP.** The initial loading matrix has independent standard
+normal entries, and the factors follow the same stationary, unit-variance
+AR(1) process as in the Shift DGP. At each rotational break, the loading
+matrix is transformed according to
+
+.. math::
+
+   \Lambda_{j+1}=\Lambda_j Q_j^\top.
+
+If ``rotation_matrix`` is supplied, the same user-provided nonsingular
+matrix is used at every rotational break. Otherwise, a new nonsingular
+lower-triangular matrix is generated at each break. Its diagonal entries are
+equally spaced between 0.5 and 2.5, and its strictly lower-triangular
+entries are independent standard normal draws. The generated matrix is a
+general nonsingular transformation; it is not required to be orthogonal.
+Unless ``noise_std`` is supplied, the idiosyncratic errors have standard
+deviation :math:`\sqrt{r}`.
+
+**Mixed DGP.** The ``break_types`` sequence specifies the type of each break
+in chronological order. Singular breaks use the selected ``method``:
+``"shift"`` follows the Shift DGP, while ``"independent"`` uses independently
+generated regime loadings as in the Independent DGP. Rotational breaks use
+the transformation described above. The factor and default error
+distributions are selected by ``method``: ``"shift"`` uses stationary
+unit-variance factors and error standard deviation :math:`\sqrt{r}`;
+``"independent"`` uses unit-variance factor innovations and standard normal
+errors. Both break types must occur at least once.
+
+User-adjustable and fixed settings
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The following table distinguishes arguments that users can change from
+distributional choices that define the baseline DGPs.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 34 38
+
+   * - Setting
+     - User control
+     - Baseline or fixed choice
+   * - Sample dimensions
+     - ``n_samples``, ``n_features``, ``n_factors``
+     - Function-specific defaults; see each function signature.
+   * - Break locations
+     - ``tau`` (or ``tau`` and ``break_types`` for Mixed)
+     - Locations are converted to integer indices using
+       ``floor(n_samples * tau)``.
+   * - Factor persistence
+     - ``rho``
+     - Gaussian AR(1) factors; initialization and innovation variance
+       depend on the selected DGP as described above.
+   * - Shift magnitude
+     - ``shift_std`` in Shift and Mixed
+     - Independent Gaussian loading perturbations.
+   * - Rotational transformation
+     - ``rotation_matrix`` in Rotational and Mixed
+     - If omitted, a new lower-triangular nonsingular transformation is
+       generated at each rotational break.
+   * - Idiosyncratic-error scale
+     - ``noise_std``
+     - Defaults to :math:`\sqrt{r}` for Shift and Rotational, and to 1 for
+       Independent. Mixed follows its selected ``method``.
+   * - Random-number generation
+     - ``random_state``
+     - NumPy random-number generation; a supplied Generator or RandomState
+       is advanced in place.
+
+The Gaussian distributions, the initial loading distributions, the
+factor-initialization rules, and the default rotational-matrix construction
+are part of the baseline DGP definitions rather than separate public
+parameters. The ``noise_std`` argument overrides the default idiosyncratic
+standard deviation in each generator. It must be finite and nonnegative;
+zero produces no idiosyncratic noise.
+
+All four generators return ``(X, breakpoints)``. Breakpoints are the true
+break locations, excluding the sample endpoint. The number of breaks can be
+obtained with ``len(breakpoints)``.
+
+.. _tutorial-fred:
+
+FRED-MD empirical application
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This tutorial describes how to apply ``MultiBreakQML`` to the FRED-MD
+monthly macroeconomic panel. The full reproducibility workflow uses a fixed
+November 2025 vintage and the preprocessing routines distributed with the
+project's example materials.
+
+Data and preprocessing
+^^^^^^^^^^^^^^^^^^^^^^
+
+The FRED-MD example performs the following steps:
+
+1. Load the fixed FRED-MD vintage and extract the series transformation codes.
+2. Apply the transformations specified by those codes.
+3. Remove the initial observations lost through differencing.
+4. Treat outliers in the transformed panel.
+5. Estimate and complete the factor structure using the EM procedure.
+6. Standardize each series and attach monthly date labels.
+
+The data vintage and preprocessing routines are included with the source
+examples, not as part of the installed ``fmbqml`` runtime package. Use the
+project repository's ``examples/fred_md`` directory and the script
+``examples/multiple_break_fred_md.py`` to reproduce the complete workflow.
+
+Fit the multiple-break model
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+After preprocessing, the data are represented as a pandas DataFrame whose
+rows are monthly observations and whose index contains the corresponding
+date labels. The model can then be initialized and estimated as follows:
+
+.. code-block:: python
+
+   import pandas as pd
+   from fmbqml import MultiBreakQML
+
+   # `standardized_data` and `calendar_labels` are produced by the
+   # FRED-MD preprocessing steps described above.
+   panel = pd.DataFrame(
+       standardized_data,
+       index=calendar_labels,
+   )
+
+   min_segment_length = 20
+   model = MultiBreakQML(
+       panel,
+       max_break=5,
+       max_factors=8,
+       factor_criterion="IC2",
+       trim_ratio=min_segment_length / len(panel),
+   )
+
+   result = model.estimate_breaks_jointly(
+       min_break=0,
+       classify=True,
+   )
+
+   print(result.summary())
+   print(result.ic_path)
+   fig, ax = result.plot_ic_path(show=True)
+
+When a DataFrame is supplied, its row index is preserved. The result object
+can therefore report the original date labels corresponding to the estimated
+integer breakpoint positions, where labels are available.
+
+Sensitivity analysis
+^^^^^^^^^^^^^^^^^^^^
+
+The maximum number of candidate breaks can affect the model selected by the
+information criterion. The paper's FRED-MD application examines maximum
+candidate break counts of 4, 5, 6, and 7. A simple sensitivity loop is:
+
+.. code-block:: python
+
+   import pandas as pd
+   from fmbqml import MultiBreakQML
+
+   rows = []
+   for max_break in (4, 5, 6, 7):
+       model = MultiBreakQML(
+           panel,
+           max_break=max_break,
+           max_factors=8,
+           factor_criterion="IC2",
+           trim_ratio=20 / len(panel),
+       )
+       result = model.estimate_breaks_jointly(
+           min_break=0,
+           classify=(max_break == 7),
+       )
+       rows.append({
+           "max_break": max_break,
+           "n_breaks": result.n_breaks,
+           "breakpoints": result.breakpoints,
+           "break_dates": result.break_labels,
+       })
+
+   sensitivity = pd.DataFrame(rows)
+   print(sensitivity.to_string(index=False))
+
+The complete example script also computes the extended information-criterion
+path for the appendix analysis and reports the associated break dates and
+types. Run the supplied script when exact replication of the manuscript's
+FRED-MD tables and results is required; the abbreviated snippets above
+illustrate the model interface rather than replace the preprocessing code.

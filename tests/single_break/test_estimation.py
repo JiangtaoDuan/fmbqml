@@ -81,7 +81,7 @@ def test_estimate_breakpoint_runs_and_returns_result(monkeypatch):
 
     result = model.estimate_breakpoint(classify=False)
     assert isinstance(result, SingleBreakResults)
-    result = result.to_dict()
+    result = result._results
 
     assert isinstance(result, dict)
     assert result["test_type"] == "estimate_breakpoint"

@@ -7,7 +7,6 @@ import numpy as np
 import pandas as pd
 
 import fmbqml.utils as U
-from fmbqml.utils.formatting import _DisplayDict
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -25,38 +24,6 @@ class SingleBreakResults:
     def _get(self, key: str, default: Any = None) -> Any:
         """Internal lookup for display methods; not a public mapping API."""
         return self._results.get(key, default)
-
-    def to_dict(self, include_diagnostics: bool = True) -> dict[str, Any]:
-        """Return an independent dictionary containing the stored results.
-
-        Parameters
-        ----------
-        include_diagnostics : bool, default=True
-            If True, include diagnostic paths and arrays. If False, omit
-            potentially large diagnostic data while retaining the principal
-            estimation or test results.
-
-        Returns
-        -------
-        dict
-            A deep copy of the stored results. The returned dictionary is
-            independent of this result object.
-
-        Notes
-        -----
-        The returned dictionary displays one top-level field per line.
-        """
-        include_diagnostics = U.validate_boolean(
-            include_diagnostics, "include_diagnostics"
-        )
-        if include_diagnostics:
-            results = deepcopy(self._results)
-        else:
-            excluded = {'candidate_breaks', 'lr_profile', 'qml_profile'}
-            results = deepcopy({
-                key: value for key, value in self._results.items() if key not in excluded
-            })
-        return _DisplayDict(results)
 
     @property
     def test_type(self) -> str | None:
