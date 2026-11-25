@@ -100,6 +100,19 @@ def map_breakpoint_to_label(
 ) -> Any | None:
     """
     Map a 1-indexed breakpoint position to the corresponding index label.
+
+    Parameters
+    ----------
+    breakpoint : int or None
+        One-indexed breakpoint position.
+    index : index-like or None
+        Original observation index used to retrieve the corresponding label.
+
+    Returns
+    -------
+    Any or None
+        Corresponding index label, or None if the breakpoint is missing,
+        the index is unavailable, or the breakpoint is outside the index range.
     """
     if breakpoint is None or index is None:
         return None
@@ -118,6 +131,20 @@ def map_breakpoints_to_labels(
 ) -> list[Any]:
     """
     Map 1-indexed breakpoint positions to corresponding index labels.
+
+    Parameters
+    ----------
+    breakpoints : iterable of int
+        One-indexed breakpoint positions.
+    index : index-like or None
+        Original observation index used to retrieve the corresponding labels.
+
+    Returns
+    -------
+    list
+        Corresponding index labels in the input breakpoint order.
+        Breakpoints without a valid label are omitted. Returns an empty
+        list if ``breakpoints`` or ``index`` is None.
     """
     if breakpoints is None or index is None:
         return []

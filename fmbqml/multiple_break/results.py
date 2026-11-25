@@ -1,6 +1,7 @@
 """Result object for multiple_break QML."""
 
 from copy import deepcopy
+from os import PathLike
 from typing import TYPE_CHECKING, Any
 
 import pandas as pd
@@ -21,7 +22,7 @@ class MultiBreakResults:
         self._results: dict[str, Any] = deepcopy(results)
 
     def _get(self, key: str, default: Any = None) -> Any:
-        """Internal lookup for display methods; not a public mapping API."""
+        """Return a stored result value."""
         return self._results.get(key, default)
 
     @property
@@ -107,7 +108,10 @@ class MultiBreakResults:
 
     @property
     def breakpoints(self) -> list[int]:
-        """Accepted breakpoints, or QML-estimated breakpoints for joint estimation."""
+        """Accepted breakpoints from a joint LR test, or joint QML estimates.
+
+        The list is empty when no breakpoints are accepted or selected.
+        """
         values = self._get("breakpoints")
         return [] if values is None else deepcopy(list(values))
 
@@ -118,7 +122,7 @@ class MultiBreakResults:
 
     @property
     def max_break(self) -> int | None:
-        """Maximum number of breaks considered by the joint estimator."""
+        """Configured maximum number of breaks requested for joint estimation."""
         return self._get("max_break")
 
     @property
@@ -171,7 +175,7 @@ class MultiBreakResults:
 
     @property
     def min_segment_length(self) -> int | None:
-        """Minimum number of observations required in each regime."""
+        """Minimum segment length implied by the trimming requirement."""
         return self._get("min_segment_length")
 
 
@@ -378,14 +382,14 @@ class MultiBreakResults:
             self,
             figsize: tuple[int, int] = (8, 4),
             plot_loss: bool = True,
-            save_path: str | None = None,
+            save_path: str | PathLike[str] | None = None,
             show: bool = True
     ) -> tuple["Figure", "Axes"]:
         """Plot the saved joint-QML information-criterion path.
 
         Parameters
         ----------
-        figsize : tuple of float, default=(8, 4)
+        figsize : tuple of int, default=(8, 4)
             Figure width and height in inches.
         plot_loss : bool, default=True
             Whether to plot the QML loss on a secondary vertical axis when

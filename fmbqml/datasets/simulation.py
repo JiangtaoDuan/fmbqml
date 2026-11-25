@@ -28,7 +28,7 @@ def _draw_errors(
 
 
 def _get_rng(random_state):
-    """Return a NumPy random generator after validating its input."""
+    """Return a NumPy random-number generator after validating its input."""
     random_state = validate_simulation_random_state(random_state)
     if isinstance(random_state, (np.random.Generator, np.random.RandomState)):
         return random_state
@@ -109,10 +109,10 @@ def _simulate_singular(
         Positive number of common factors, at most ``n_features``. With
         breaks, it must be strictly smaller than ``n_features``.
 
-    tau : float or sequence of float or None, default=0.5
+    tau : float, list, tuple, ndarray, or None, default=0.5
         Increasing break fractions in ``(0, 1)``. Each position is computed
         as ``floor(n_samples * tau)`` and every regime must contain at least
-        two observations. ``None`` or an empty sequence generates no breaks.
+        two observations. ``None`` or an empty collection generates no breaks.
 
     method : {'shift', 'independent'}, default='shift'
         ``'shift'`` perturbs the previous regime's loadings and uses
@@ -222,7 +222,7 @@ def sim_singular_shift(
         Number of cross-sectional units.
     n_factors : int, default=3
         Number of common factors.
-    tau : float, sequence of float, or None, default=0.5
+    tau : float, list, tuple, ndarray, or None, default=0.5
         Increasing break fractions. ``None`` generates no breaks.
     rho : float, default=0.5
         Stationary AR(1) coefficient, strictly between -1 and 1.
@@ -266,7 +266,7 @@ def sim_singular_indep(
         Number of cross-sectional units.
     n_factors : int, default=3
         Number of common factors.
-    tau : float, sequence of float, or None, default=0.5
+    tau : float, list, tuple, ndarray, or None, default=0.5
         Increasing break fractions. ``None`` generates no breaks.
     rho : float, default=0.5
         Stationary AR(1) coefficient, strictly between -1 and 1.
@@ -321,10 +321,10 @@ def sim_rotational(
     n_factors : int, default=3
         Positive number of common factors, at most ``n_features``. With
         breaks, it must be strictly smaller than ``n_features``.
-    tau : float or sequence of float or None, default=0.5
+    tau : float, list, tuple, ndarray, or None, default=0.5
         Increasing break fractions in ``(0, 1)``. Positions use
         ``floor(n_samples * tau)`` and each regime must contain at least two
-        observations. ``None`` or an empty sequence produces no breaks.
+        observations. ``None`` or an empty collection produces no breaks.
     rho : float, default=0.5
         Factor AR(1) coefficient, strictly between -1 and 1. Values with
         absolute magnitude at least 0.999 raise a warning.
@@ -332,7 +332,7 @@ def sim_rotational(
         A finite, nonsingular loading transformation. The same matrix is
         applied at each breakpoint: ``loading_after = loading_before @
         rotation_matrix.T``. It need not be orthogonal. If omitted, a new
-        nonsingular transformation is randomly generated at each breakpoint.
+        nonsingular transformation is generated internally at each breakpoint.
         An identity matrix is rejected when a break is requested. The matrix
         is ignored when there are no breaks.
     noise_std : float or None, default=None
@@ -421,7 +421,7 @@ def sim_mixed(
         Positive number of cross-sectional units; must exceed ``n_factors``.
     n_factors : int, default=3
         Positive number of common factors.
-    tau : sequence of float
+    tau : list, tuple, or ndarray of float
         At least two strictly increasing break fractions in ``(0, 1)``.
         Positions use ``floor(n_samples * tau)`` and each regime must contain
         at least two observations.
@@ -445,8 +445,8 @@ def sim_mixed(
     rotation_matrix : array-like of shape (n_factors, n_factors), optional
         Finite, real, nonsingular loading transformation applied at each
         rotational break as ``loading_after = loading_before @ rotation_matrix.T``.
-        It need not be orthogonal. If omitted, a new random nonsingular
-        transformation is generated at each rotational break. An identity
+        It need not be orthogonal. If omitted, a new nonsingular
+        transformation is generated internally at each rotational break. An identity
         matrix is rejected.
     noise_std : float or None, default=None
         Nonnegative standard deviation of idiosyncratic errors. If ``None``,

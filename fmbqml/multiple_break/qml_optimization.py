@@ -18,7 +18,20 @@ def build_qml_cost_matrix(
 
         length * logdet(F_segment.T @ F_segment / length).
 
-    Only segments satisfying ``length >= min_length`` are evaluated.
+    Only segments satisfying ``length >= max(min_length, r)`` are evaluated.
+
+    Parameters
+    ----------
+    F_hat : ndarray of shape (T, r)
+        Estimated factor matrix.
+    min_length : int
+        Minimum number of observations required in each segment.
+
+    Returns
+    -------
+    costs : ndarray of shape (T + 1, T + 1)
+        Matrix of segment-wise QML costs. Inadmissible segments are
+        assigned infinite costs.
     """
     F_hat = np.asarray(F_hat, dtype=float)
     T, r = F_hat.shape
@@ -76,6 +89,12 @@ def find_min_qml(F_hat, T, h, m, *, cost_matrix=None):
         Minimum sum of segment-wise QML objective values.
     breakpoints : ndarray of shape (m,)
         Estimated segment boundaries in ascending order; empty when ``m=0``.
+
+    Raises
+    ------
+    ValueError
+        If the input dimensions, integer arguments, or cost matrix shape
+        are invalid, or if the requested number of breaks is infeasible.
     """
     F_hat = np.asarray(F_hat, dtype=float)
 
@@ -89,6 +108,12 @@ def find_min_qml(F_hat, T, h, m, *, cost_matrix=None):
         raise ValueError("F_hat must be a two-dimensional array with T rows.")
     if (m + 1) * h > T:
         raise ValueError("The requested number of breaks is infeasible for T and h.")
+    effective_min_length = max(h, F_hat.shape[1])
+    if (m + 1) * effective_min_length > T:
+        raise ValueError(
+            "The requested number of breaks is infeasible for the estimated "
+            f"factor dimension: ({m + 1}) * {effective_min_length} > {T}."
+        )
 
     # In joint estimation, the segment-cost matrix is invariant across the
     # candidate number of breaks. Allow reuse of a precomputed matrix; direct

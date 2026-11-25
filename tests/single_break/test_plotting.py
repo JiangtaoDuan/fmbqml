@@ -10,13 +10,14 @@ import pytest
 from fmbqml.utils.plotting import plot_lr_profile, plot_qml_profile
 
 
-@pytest.mark.parametrize("plot", [plot_lr_profile, plot_qml_profile])
 @pytest.mark.parametrize(
-    "test_type,reject_null,expected",
+    "plot,test_type,reject_null,expected",
     [
-        ("lr_test", np.bool_(False), "Candidate break (under H1)"),
-        ("lr_test", np.bool_(True), "Accepted break"),
-        ("estimate_breakpoint", None, "Estimated break"),
+        (plot_lr_profile, "lr_test", np.bool_(False), "Candidate breakpoint"),
+        (plot_lr_profile, "lr_test", np.bool_(True), "Candidate breakpoint"),
+        (plot_qml_profile, "lr_test", np.bool_(False), "Candidate break (under H1)"),
+        (plot_qml_profile, "lr_test", np.bool_(True), "Accepted break"),
+        (plot_qml_profile, "estimate_breakpoint", None, "Estimated break"),
     ],
 )
 def test_profile_break_label(plot, test_type, reject_null, expected):

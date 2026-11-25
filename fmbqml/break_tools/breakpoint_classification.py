@@ -1,5 +1,5 @@
 
-"""High-level orchestration for breakpoint classification."""
+"""Utilities for breakpoint classification."""
 
 from collections.abc import Sequence
 from typing import Any
@@ -35,7 +35,7 @@ def classify_breakpoint_result(
     X : array-like
         Input data matrix.
     breakpoints : sequence of int or None
-        Breakpoint locations. For a single-break result, pass [break_point].
+        Breakpoint locations. For a single-break result, pass ``[breakpoint]``.
     result_dict : dict
         Existing result dictionary to update.
     max_factors : int

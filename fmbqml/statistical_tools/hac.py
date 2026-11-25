@@ -14,6 +14,46 @@ def hac_newey_west_94(X, e, cons, kernel, a, pw, p_min, p_max, m):
     The ``cons`` option controls the bandwidth-selector weight vector.
     VAR prewhitening uses ``fit_var(..., cons=0)`` without an intercept,
     irrespective of the HAC-level ``cons`` value.
+
+    Parameters
+    ----------
+    X : ndarray of shape (T, k)
+        Input data matrix, with observations in rows and variables in columns.
+    e : ndarray of shape (T,) or (T, 1)
+        Residual vector associated with the observations in ``X``.
+    cons : int
+        Indicator for the bandwidth-selector weight vector.
+        Use 0 to assign equal weights to all variables and 1 to exclude
+        the first variable from the weight vector.
+    kernel : int
+        Covariance estimation method. Use 0 for the sample covariance
+        matrix and 1 for the Newey--West (1994) HAC estimator.
+    a : float
+        Positive parameter used to determine the preliminary bandwidth.
+    pw : int
+        Indicator for VAR prewhitening. Use 0 for no prewhitening
+        and 1 to apply VAR prewhitening and recoloring.
+    p_min : int
+        Minimum lag order considered in VAR prewhitening.
+    p_max : int
+        Maximum lag order considered in VAR prewhitening.
+    m : float
+        Positive scaling parameter used in the bandwidth selection procedure.
+
+    Returns
+    -------
+    ndarray of shape (k, k)
+        Estimated HAC covariance matrix. The returned matrix is symmetric.
+
+    Raises
+    ------
+    ValueError
+        If ``X`` is not two-dimensional, ``e`` has an invalid shape or
+        does not have the same number of rows as ``X``, or ``cons``,
+        ``kernel``, or ``pw`` is not 0 or 1.
+        Also raised if ``a`` or ``m`` is not a positive finite real number.
+    numpy.linalg.LinAlgError
+        If the VAR recoloring matrix is singular when prewhitening is enabled.
     """
 
     X = np.asarray(X, dtype=float)

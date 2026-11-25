@@ -22,7 +22,9 @@ def safe_logdet(
     Parameters
     ----------
     A : array-like
-        Non-empty square real-valued matrix.
+        Non-empty square real-valued matrix. Numerical asymmetry is
+        allowed within the specified symmetry tolerances; the matrix
+        is symmetrized before Cholesky factorization.
     symmetry_rtol : float, default=1e-10
         Relative tolerance for floating-point asymmetry.
     symmetry_atol : float, default=0.0
@@ -41,7 +43,8 @@ def safe_logdet(
         If the input is complex, non-square, empty, non-finite, materially
         non-symmetric, or a symmetry tolerance is invalid.
     numpy.linalg.LinAlgError
-        If Cholesky fails even after the bounded jitter attempts.
+        If Cholesky factorization fails for all attempted matrices,
+        or the resulting log-determinant is non-finite.
     """
     for tolerance in (symmetry_rtol, symmetry_atol):
         if (isinstance(tolerance, (bool, np.bool_))

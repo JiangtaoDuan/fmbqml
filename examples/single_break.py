@@ -8,12 +8,17 @@ Demonstrates:
 Related paper section: Section 4.1.
 """
 
-# Standalone example corresponding to the tutorial.
+# Standalone example for single-break analysis.
 # Requires fmbqml and numpy.
 # Run: python examples/single_break.py
 
+from pathlib import Path
+
 from fmbqml import SingleBreakQML
 from fmbqml.datasets import sim_singular_shift
+
+FIGURE_DIR = Path(__file__).resolve().parent / "figures"
+FIGURE_DIR.mkdir(parents=True, exist_ok=True)
 
 print("\n" + "=" * 72)
 print("Single-break estimation and testing with fmbqml")
@@ -54,17 +59,26 @@ print(lr_result.summary())
 # 4.1. Extract the LR-test results
 
 print("\nLR-test results:")
-print(f"  Test statistic : {lr_result.test_statistic:.4f}")
-print(f"  Critical value : {lr_result.critical_value:.4f}")
-print(f"  Reject null    : {lr_result.reject_null}")
-print(f"  Breakpoint     : {lr_result.breakpoint}")
-print(f"  Break type     : {lr_result.break_type}")
+print("LR statistic:")
+print(f"{lr_result.test_statistic:.4f}")
 
+print("Critical value:")
+print(f"{lr_result.critical_value:.4f}")
+
+print("Reject no-break null:")
+print(lr_result.reject_null)
+
+print("Breakpoint:")
+print(lr_result.breakpoint)
+
+print("Breakpoint type:")
+print(lr_result.break_type)
 
 # 4.1. Figure 1: LR profile
 print("\n[3/7] Displaying the LR profile...")
 
-lr_result.plot_lr_profile(true_break=true_breakpoint, show=True)
+path = FIGURE_DIR / "figure1_lr_profile.png"
+lr_result.plot_lr_profile(true_break=true_breakpoint, save_path=path, show=True)
 
 # 4.1. Direct QML breakpoint estimation
 print("\n[4/7] Estimating the breakpoint directly using QML...")
@@ -101,16 +115,17 @@ print(null_result.summary())
 # Appendix A. Figure 3: QML objective profile for the single-break example
 print("\n[7/7] Displaying the appendix diagnostic profiles...")
 
+path = FIGURE_DIR / "figure3_qml_profile.png"
 qml_result.plot_qml_profile(
     true_break=true_breakpoint,
+    save_path=path,
     show=True,
 )
 
 # Appendix A. Figure 4: LR profile for the no-break control
 
-null_result.plot_lr_profile(show=True)
-
-
+path = FIGURE_DIR / "figure4_no_break_lr_profile.png"
+null_result.plot_lr_profile(save_path=path, show=True)
 
 # ---------------------------------------------------------------------
 # Additional example: Type 2 (rotational) single break

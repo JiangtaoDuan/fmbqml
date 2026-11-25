@@ -151,9 +151,7 @@ qml_panel = pd.DataFrame(
     index=calendar_labels,
 )
 
-min_segment_length = 20
-max_breaks = 5
-max_factors = 8
+min_segment_length, max_breaks, max_factors = 20, 5, 8
 
 model = MultiBreakQML(
     qml_panel,
@@ -215,7 +213,7 @@ print(sensitivity_table.to_string(index=False))
 # Appendix C. Extended FRED-MD information-criterion path
 print("\n[5/5] Computing the extended information-criterion path for Appendix C...")
 
-# Appendix C is executed in every complete tutorial run. The max_break=7
+# Appendix C is executed in every complete example run. The max_break=7
 # fit from the Section 5.5 sensitivity analysis is reused when available.
 if extended_fred_result is not None:
     fred_results = extended_fred_result

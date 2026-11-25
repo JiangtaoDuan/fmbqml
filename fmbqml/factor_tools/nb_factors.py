@@ -9,7 +9,7 @@ def _safe_cholesky(matrix, *, context, jitter=1e-10):
     """
     Compute a Cholesky factor with a small numerical safeguard.
 
-    The first attempt uses the original matrix. A tiny diagonal jitter is used
+    The first attempt uses the symmetrized matrix. A tiny diagonal jitter is used
     only when the matrix is numerically non-positive-definite. This keeps the
     standard Bai--Ng calculation unchanged for regular data while producing a
     clearer failure mode for nearly rank-deficient panels.

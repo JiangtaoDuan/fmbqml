@@ -6,6 +6,7 @@ import pytest
 
 import fmbqml.multiple_break.model as mqml_module
 from fmbqml import MultiBreakQML, MultiBreakResults
+from fmbqml.datasets import sim_singular_shift
 from fmbqml.multiple_break.qml_optimization import build_qml_cost_matrix, find_min_qml
 
 from ._helpers import (
@@ -13,6 +14,34 @@ from ._helpers import (
     make_fake_classify_breakpoint_result,
     make_fake_ic_path,
 )
+
+
+def test_joint_feasibility_accounts_for_estimated_factor_count():
+    X, _ = sim_singular_shift(
+        n_samples=20, n_features=12, n_factors=4, tau=0.5, random_state=33,
+    )
+    model = MultiBreakQML(
+        X, max_break=5, max_factors=4, factor_criterion="IC1", trim_ratio=0.05,
+    )
+
+    with pytest.warns(RuntimeWarning, match="4 estimated factors"):
+        result = model.estimate_breaks_jointly(classify=False)
+    assert result.estimated_factors == 4
+    assert result.ic_path["m"].tolist() == [0, 1, 2, 3, 4]
+
+    with pytest.raises(ValueError, match="min_break=5 is infeasible"):
+        model.estimate_breaks_jointly(min_break=5, classify=False)
+    assert model.joint_estimated
+    assert MultiBreakResults(model._joint_results).breakpoints == result.breakpoints
+
+    with pytest.raises(ValueError, match="infeasible with 4 estimated factors"):
+        model.joint_sup_lr_test(n_breaks=5, n_sim=2, classify=False, n_jobs=1)
+
+
+def test_find_min_qml_rejects_factor_dimension_infeasibility():
+    factors = np.random.default_rng(22).normal(size=(20, 4))
+    with pytest.raises(ValueError, match="infeasible for the estimated factor dimension"):
+        find_min_qml(factors, T=20, h=1, m=5)
 
 
 def test_joint_estimate_min_break_infeasible_raises():
@@ -324,6 +353,18 @@ def test_joint_estimation_builds_qml_cost_matrix_once(monkeypatch):
 
     assert len(calls) == 1
     assert calls[0][0][0] == X.shape[0]
+
+
+def test_spectral_radius_uses_maximum_eigenvalue_modulus():
+    from fmbqml.multiple_break.joint_estimation import _estimate_factor_var_spectral_radius
+
+    phi = np.diag([-0.9, 0.2])
+    factors = np.zeros((20, 2))
+    factors[0] = [1.0, 1.0]
+    for t in range(1, 20):
+        factors[t] = phi @ factors[t - 1]
+
+    assert _estimate_factor_var_spectral_radius(factors) == pytest.approx(0.9)
 
 
 def test_ic_losses_match_joint_lr_objectives(monkeypatch):

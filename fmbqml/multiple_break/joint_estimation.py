@@ -1,6 +1,8 @@
 
 """Joint QML estimation for multiple factor-model breakpoints."""
 
+import warnings
+
 import numpy as np
 
 from fmbqml.factor_tools.nb_factors import bai_ng_factor_count
@@ -35,17 +37,17 @@ def _select_factor_number(X, max_factors, factor_criterion):
 
 
 def _estimate_factor_var_spectral_radius(F_hat):
-    """Fit a no-intercept factor VAR(1) and return its largest eigenvalue modulus.
+    """Fit a no-intercept factor VAR(1) and return its spectral radius.
 
-    Least squares accommodates singular lagged-factor matrices; the radius
-    enters the information-criterion penalty for selecting break counts.
+    Least squares accommodates singular lagged-factor matrices. The spectral
+    radius is the largest eigenvalue modulus and enters the IC penalty.
     """
     Y = F_hat[1:, :]
     X_lag = F_hat[:-1, :]
     phi = np.linalg.lstsq(X_lag, Y, rcond=None)[0].T
 
-    _, D_rho = eig_sort(phi, F_hat.shape[1])
-    return float(np.abs(D_rho[0, 0]))
+    eigenvalues = np.linalg.eigvals(phi)
+    return float(np.max(np.abs(eigenvalues)))
 
 
 def joint_estimation(
@@ -71,20 +73,23 @@ def joint_estimation(
 
         IC(m) = Loss(m) + m * log(min(N, T)) * r**2 * (1 + abs(rho)),
 
-    where ``rho`` is the spectral radius of the no-intercept factor VAR(1).
+    Here ``rho`` is the spectral radius of the no-intercept factor VAR(1).
 
     Parameters
     ----------
     X : array-like
         Input data matrix with shape (T, N).
     min_segment_length : int
-        Minimum segment length used in breakpoint search.
+        Minimum segment length used in breakpoint search. The effective
+        minimum length is also constrained by the estimated factor number.
     max_factors : int
         Maximum number of pseudo-factors considered.
     max_break : int
-        Maximum number of breaks considered.
+        Maximum number of breaks considered. If the estimated factor count
+        makes it infeasible, the search is restricted with a warning.
     min_break : int
-        Minimum number of breaks considered.
+        Minimum number of breaks considered. An infeasible value raises
+        ``ValueError``.
     factor_criterion : int or str
         Bai--Ng factor-number selection criterion.
     standardize : bool, default=False
@@ -97,6 +102,17 @@ def joint_estimation(
         Selected number of breaks.
     ic_path : list of dict
         Information-criterion path over candidate numbers of breaks.
+        Each dictionary contains the candidate number of breaks (``m``),
+        IC value, QML loss, estimated breakpoints, factor number,
+        spectral radius, penalty per break, raw QML objective value,
+        and standardization setting.
+
+    Raises
+    ------
+    ValueError
+        If ``min_break`` exceeds ``max_break``, the estimated factor
+        number is zero, or ``min_break`` exceeds the feasible number
+        of breaks given the sample size and minimum segment length.
     """
     X = np.asarray(X, dtype=float)
 
@@ -117,6 +133,26 @@ def joint_estimation(
             "The estimated number of factors is zero. "
             "Multiple-break QML requires at least one estimated factor."
         )
+
+    effective_min_length = max(min_segment_length, r_full)
+    max_feasible_breaks = max(0, T // effective_min_length - 1)
+    if min_break > max_feasible_breaks:
+        raise ValueError(
+            f"min_break={min_break} is infeasible: each regime requires at least "
+            f"{effective_min_length} observations given the minimum segment length "
+            f"{min_segment_length} and {r_full} estimated factors. "
+            f"At most {max_feasible_breaks} breaks can be accommodated when T={T}."
+        )
+    if max_break > max_feasible_breaks:
+        warnings.warn(
+            f"max_break={max_break} exceeds the feasible upper bound given "
+            f"{r_full} estimated factors and a minimum segment length of "
+            f"{min_segment_length}. The search is restricted to at most "
+            f"{max_feasible_breaks} breaks.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        max_break = max_feasible_breaks
 
     U_full, D_full = eig_sort(X_work @ X_work.T, r_full)
     order = np.argsort(np.diag(D_full))[::-1]

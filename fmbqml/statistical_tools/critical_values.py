@@ -13,8 +13,8 @@ simulation routines:
 ``critical_value_lr_hac_m`` is the high-level single-break convenience
 function used by :class:`~fmbqml.single_break.SingleBreakQML`.  The
 multiple-break test estimates the HAC matrix itself and passes it to
-``joint_sup_lr_cv`` so that the positive-semidefinite projection required by
-that implementation remains explicit.
+``joint_sup_lr_cv``. Both tests use the default HAC estimate without the
+optional positive-semidefinite projection.
 """
 
 from numbers import Integral, Real
@@ -27,6 +27,7 @@ from fmbqml.statistical_tools.hac import hac_newey_west_94
 from fmbqml.utils.partition import optimize_additive_partition
 
 DEFAULT_CRITICAL_LEVELS = (0.90, 0.95, 0.99)
+_SINGLE_LR_GRID_SIZE = 2000
 
 
 def _validate_n_jobs(n_jobs):
@@ -79,8 +80,8 @@ def factor_long_run_covariance(F_hat: np.ndarray, project_psd: bool = False) -> 
         Estimated factors.
     project_psd : bool, default=False
         If True, replace negative eigenvalues of the symmetrized HAC estimate
-        by zero.  The joint multiple-break simulator uses this option to avoid
-        negative quadratic-form scores caused by finite-sample estimation.
+        by zero. The single-break and joint multiple-break tests use the
+        default value False.
 
     Returns
     -------
@@ -144,7 +145,7 @@ def simulate_single_sup_lr_critical_values(
     omega: np.ndarray,
     trim_ratio: float,
     n_sim: int = 5000,
-    grid_size: int = 2000,
+    grid_size: int = _SINGLE_LR_GRID_SIZE,
     random_state: int | None = None,
     n_jobs: int = -1,
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -289,7 +290,7 @@ def critical_value_lr_hac_m(
         omega_hat,
         trim_ratio,
         n_sim=n_sim,
-        grid_size=2000,
+        grid_size=_SINGLE_LR_GRID_SIZE,
         random_state=random_state,
         n_jobs=n_jobs,
     )
@@ -388,10 +389,9 @@ def joint_sup_lr_cv(
 
     Notes
     -----
-    This is a lower-level simulator: unlike
-    :func:`critical_value_lr_hac_m`, it receives ``omega`` rather than
-    estimating it from factors.  The caller is responsible for validating all
-    arguments other than ``n_sim``.
+    This function receives ``omega`` rather than estimating it from factors.
+    It validates ``n_sim`` and ``n_jobs``; the caller is responsible for
+    validating the remaining arguments.
     """
     n_sim = _validate_n_sim(n_sim)
     n_jobs = _validate_n_jobs(n_jobs)
@@ -464,8 +464,10 @@ def select_critical_value(cv, alpha: float) -> float:
 
     Raises
     ------
+    TypeError
+        If ``alpha`` is not a real number.
     ValueError
-        If alpha is not a supported significance level.
+        If ``alpha`` is not a supported significance level.
     """
     if isinstance(alpha, (bool, np.bool_)) or not isinstance(alpha, Real):
         raise TypeError("alpha must be a real number.")

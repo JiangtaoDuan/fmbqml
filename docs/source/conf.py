@@ -1,5 +1,6 @@
 """Sphinx configuration for the fmbqml documentation."""
 
+import os
 from pathlib import Path
 import sys
 
@@ -25,6 +26,7 @@ extensions = [
 ]
 
 autosummary_generate = True
+autodoc_class_signature = "mixed"
 autodoc_typehints = "description"
 autodoc_member_order = "bysource"
 autodoc_default_options = {
@@ -38,12 +40,18 @@ napoleon_numpy_docstring = True
 napoleon_use_param = True
 napoleon_use_rtype = True
 
-intersphinx_mapping = {
-    "python": ("https://docs.python.org/3", None),
-    "numpy": ("https://numpy.org/doc/stable/", None),
-    "pandas": ("https://pandas.pydata.org/docs/", None),
-    "matplotlib": ("https://matplotlib.org/stable/", None),
-}
+if (
+    os.environ.get("READTHEDOCS") == "True"
+    or os.environ.get("FMBQML_DOCS_INTERSPHINX") == "1"
+):
+    intersphinx_mapping = {
+        "python": ("https://docs.python.org/3", None),
+        "numpy": ("https://numpy.org/doc/stable/", None),
+        "pandas": ("https://pandas.pydata.org/docs/", None),
+        "matplotlib": ("https://matplotlib.org/stable/", None),
+    }
+else:
+    intersphinx_mapping = {}
 
 html_theme = "furo"
 html_title = f"{project} {release} documentation"

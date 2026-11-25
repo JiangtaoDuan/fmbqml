@@ -25,9 +25,7 @@ def validate_trim_ratio(trim_ratio: float) -> float:
 
 
 def validate_alpha(alpha: float) -> float:
-    """
-    Validate significance level for the LR test.
-    """
+    """Validate the LR-test significance level (0.01, 0.05, or 0.1)."""
     if isinstance(alpha, bool) or not isinstance(alpha, Real):
         raise TypeError(
             f"Significance level 'alpha' must be one of "
@@ -115,9 +113,7 @@ def _get_max_factor_dim(T: int, N: int) -> int:
 
 
 def validate_max_factors(max_factors: int, T: int, N: int) -> int:
-    """
-    Validate max_factors relative to panel dimensions.
-    """
+    """Validate the maximum factor count against the panel dimensions."""
     max_factors = validate_positive_integer(max_factors, "max_factors")
 
     max_factor_dim = _get_max_factor_dim(T, N)
@@ -137,7 +133,31 @@ def validate_max_factors(max_factors: int, T: int, N: int) -> int:
 # ---------------------------------------------------------------------
 
 def validate_simulation_dimensions(n_samples, n_features, n_factors):
-    """Validate the dimensions used by the simulation functions."""
+    """Validate the dimensions used by the simulation functions.
+
+    Parameters
+    ----------
+    n_samples : int
+        Number of observations; must be at least 2.
+    n_features : int
+        Number of observed variables; must be at least 1.
+    n_factors : int
+        Number of factors; must be at least 1 and no greater than
+        ``n_features``.
+
+    Returns
+    -------
+    tuple of int
+        Validated values of ``(n_samples, n_features, n_factors)``.
+
+    Raises
+    ------
+    TypeError
+        If any dimension is not an integer.
+    ValueError
+        If a dimension is below its minimum or ``n_factors`` exceeds
+        ``n_features``.
+    """
     for name, value, minimum in (
         ("n_samples", n_samples, 2),
         ("n_features", n_features, 1),
@@ -155,7 +175,31 @@ def validate_simulation_dimensions(n_samples, n_features, n_factors):
 
 
 def validate_tau(tau, n_samples):
-    """Validate break fractions and return regime boundaries."""
+    """Validate break fractions and return regime boundaries.
+
+    Parameters
+    ----------
+    tau : float, list, tuple, ndarray, or None
+        Break fractions in strictly increasing order. ``None`` represents
+        a no-break design.
+    n_samples : int
+        Total number of observations.
+
+    Returns
+    -------
+    list of int
+        Regime boundaries, including 0 and ``n_samples``. Each regime
+        contains at least two observations.
+
+    Raises
+    ------
+    TypeError
+        If ``tau`` or any break fraction has an unsupported type.
+    ValueError
+        If ``tau`` is not one-dimensional, a fraction is non-finite or
+        outside (0, 1), fractions are not strictly increasing, or a
+        resulting regime contains fewer than two observations.
+    """
     if tau is None:
         fractions = []
     elif isinstance(tau, Real) and not isinstance(tau, (bool, np.bool_)):
@@ -165,7 +209,7 @@ def validate_tau(tau, n_samples):
         if np.asarray(tau, dtype=object).ndim != 1:
             raise ValueError("tau must be one-dimensional.")
     else:
-        raise TypeError("tau must be a fraction, a sequence of fractions, or None.")
+        raise TypeError("tau must be a fraction, list, tuple, ndarray, or None.")
 
     checked = []
     for value in fractions:
@@ -201,7 +245,10 @@ def validate_simulation_rho(rho):
 
 
 def validate_simulation_scale(name, value, *, allow_zero=False, allow_none=False):
-    """Validate a positive/nonnegative simulation scale parameter."""
+    """Validate a finite positive or nonnegative simulation scale.
+
+    Set ``allow_zero`` to permit zero and ``allow_none`` to permit ``None``.
+    """
     if value is None and allow_none:
         return None
     if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
@@ -241,7 +288,32 @@ def validate_mixed_break_types(break_types, n_breaks):
 
 
 def validate_rotation_matrix(rotation_matrix, n_factors, has_rotational_break):
-    """Validate an optional nonsingular real loading transformation."""
+    """Validate an optional nonsingular real loading transformation.
+
+    Parameters
+    ----------
+    rotation_matrix : array-like or None
+        Real-valued transformation matrix. It must be square with
+        dimension ``n_factors`` and nonsingular when required.
+    n_factors : int
+        Number of factors.
+    has_rotational_break : bool
+        Whether the simulation includes a rotational break.
+
+    Returns
+    -------
+    ndarray or None
+        Validated transformation matrix, or ``None`` if no matrix is
+        needed for the requested simulation.
+
+    Raises
+    ------
+    ValueError
+        If the supplied matrix is complex, cannot be converted to a
+        real-valued array, has an invalid shape, contains non-finite
+        values, is singular, or is the identity matrix when a
+        rotational break is requested.
+    """
     if rotation_matrix is None or not has_rotational_break:
         return None
     if np.iscomplexobj(rotation_matrix):

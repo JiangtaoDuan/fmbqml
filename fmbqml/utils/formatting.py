@@ -1,5 +1,6 @@
 """Formatting helpers for user-facing estimation and test summaries."""
 
+import textwrap
 from contextlib import suppress
 from reprlib import recursive_repr
 from typing import Any
@@ -28,7 +29,9 @@ def _format_nested_value(value: Any, indent: int, prefix_width: int, seen: set[i
             entries = []
             for key, item in value.items():
                 prefix = f"{key!r}: "
-                entries.append(prefix + _format_nested_value(item, child_indent, len(prefix), seen))
+                entries.append(
+                    prefix + _format_nested_value(item, child_indent, len(prefix), seen)
+                )
             opening, closing = "{", "}"
         else:
             entries = [_format_nested_value(item, child_indent, 0, seen) for item in value]
@@ -36,7 +39,10 @@ def _format_nested_value(value: Any, indent: int, prefix_width: int, seen: set[i
             if isinstance(value, tuple) and len(value) == 1:
                 entries[0] += ","
         separator = ",\n" + " " * child_indent
-        return opening + "\n" + " " * child_indent + separator.join(entries) + "\n" + " " * indent + closing
+        return (
+            opening + "\n" + " " * child_indent + separator.join(entries)
+            + "\n" + " " * indent + closing
+        )
     finally:
         seen.remove(id(value))
 
@@ -86,9 +92,7 @@ class _FactorEstimatesDict(_DisplayDict):
 
 
 def _format_float(value: Any, digits: int = 4) -> str:
-    """
-    Safely format a numeric value.
-    """
+    """Format a value as fixed-point text, returning ``"nan"`` for non-finite values."""
     if value is None:
         return "None"
 
@@ -133,9 +137,7 @@ def _get_dict_value(data: Any, keys, default: Any = "") -> Any:
 
 
 def _safe_min_text(a: Any, b: Any) -> str:
-    """
-    Return min(a, b) as text when possible.
-    """
+    """Return the minimum of two integer-converted values as text."""
     try:
         return str(min(int(a), int(b)))
     except (TypeError, ValueError, OverflowError):
@@ -276,32 +278,42 @@ class Summary:
     Sections retain semantic labels and tabular data; text, HTML, and LaTeX
     representations are generated from the same stored content.
     """
-    width = 72
-
     def __init__(self, title):
         self.title = str(title)
         self.sections = []
 
     def add_pairs(self, heading, rows):
+        """Add a section of paired label-value fields."""
         self.sections.append((heading, "pairs", list(rows)))
 
     def add_fields(self, heading, rows):
+        """Add label-value fields, omitting empty breakpoint labels."""
         # Omit absent observation labels in every output format.
-        rows = [(name, value) for name, value in rows
-                if not ("breakpoint label" in name.lower()
-                        and (value is None or (isinstance(value, str) and value in ("None", "N/A", ""))
-                             or (isinstance(value, (list, tuple)) and not value)))]
+        rows = [
+            (name, value) for name, value in rows
+            if not (
+                "breakpoint label" in name.lower()
+                and (
+                    value is None
+                    or (isinstance(value, str) and value in ("None", "N/A", ""))
+                    or (isinstance(value, (list, tuple)) and not value)
+                )
+            )
+        ]
         self.sections.append((heading, "fields", rows))
 
     def add_table(self, heading, headers, rows):
+        """Add a table with column headers and rows."""
         self.sections.append((heading, "table", (list(headers), [list(r) for r in rows])))
 
     def add_notes(self, notes):
+        """Add a notes section when notes are present."""
         if notes:
             self.sections.append(("Notes", "notes", list(notes)))
 
     def as_text(self):
-        lines = [self.title, "=" * self.width]
+        """Render the summary as plain text."""
+        lines = [self.title]
         for heading, kind, content in self.sections:
             lines.extend(["", heading])
             if kind == "pairs":
@@ -318,7 +330,29 @@ class Summary:
             elif kind == "fields":
                 label_width = max((len(str(k)) for k, _ in content), default=0) + 2
                 for label, value in content:
-                    lines.append(f"  {label + ':':<{label_width}}{_display(value)}")
+                    prefix = f"  {label + ':':<{label_width}}"
+                    value_text = _display(value)
+                    if (
+                        "breakpoint labels" in label.lower()
+                        and isinstance(value, (list, tuple))
+                        and all(
+                            isinstance(item, str)
+                            and not any(char in item for char in ",[]\n\r\"'")
+                            for item in value
+                        )
+                    ):
+                        value_text = "[" + ", ".join(value) + "]"
+                    if len(prefix) + len(value_text) <= 80:
+                        lines.append(prefix + value_text)
+                    else:
+                        lines.extend(textwrap.fill(
+                            value_text,
+                            width=80,
+                            initial_indent=prefix,
+                            subsequent_indent=" " * len(prefix),
+                            break_long_words=False,
+                            break_on_hyphens=False,
+                        ).splitlines() or [prefix + value_text])
             elif kind == "table":
                 headers, rows = content
                 str_rows = [[_display(value) for value in r] for r in rows]
@@ -339,6 +373,7 @@ class Summary:
         return "\n".join(lines)
 
     def as_html(self):
+        """Render the summary as HTML."""
         from html import escape
         h = escape
         parts = [f"<h3>{h(self.title)}</h3>"]
@@ -346,9 +381,16 @@ class Summary:
             parts.append(f"<h4>{h(heading)}</h4>")
             if kind == "table":
                 headers, rows = content
-                parts.append("<table><thead><tr>" + "".join(f"<th>{h(str(x))}</th>" for x in headers) + "</tr></thead><tbody>")
+                parts.append(
+                    "<table><thead><tr>"
+                    + "".join(f"<th>{h(str(x))}</th>" for x in headers)
+                    + "</tr></thead><tbody>"
+                )
                 for row in rows:
-                    parts.append("<tr>" + "".join(f"<td>{h(_display(x))}</td>" for x in row) + "</tr>")
+                    parts.append(
+                        "<tr>" + "".join(f"<td>{h(_display(x))}</td>" for x in row)
+                        + "</tr>"
+                    )
                 parts.append("</tbody></table>")
             elif kind == "notes":
                 parts.append("<p>" + " ".join(h(str(x)) for x in content) + "</p>")
@@ -356,11 +398,19 @@ class Summary:
                 parts.append("<table>")
                 for row in content:
                     fields = [row] if kind == "fields" else [x for x in row if x is not None]
-                    parts.append("<tr>" + "".join(f"<th>{h(str(k))}</th><td>{h(_display(v))}</td>" for k, v in fields) + "</tr>")
+                    parts.append(
+                        "<tr>"
+                        + "".join(
+                            f"<th>{h(str(k))}</th><td>{h(_display(v))}</td>"
+                            for k, v in fields
+                        )
+                        + "</tr>"
+                    )
                 parts.append("</table>")
         return "\n".join(parts)
 
     def as_latex(self):
+        """Render the summary as LaTeX."""
         def esc(x):
             mapping = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%",
                        "_": r"\_", "#": r"\#", "$": r"\$",
@@ -375,12 +425,18 @@ class Summary:
                 lines.append(r"\begin{tabular}{" + "l" * len(headers) + "}")
                 lines.append(" & ".join(esc(x) for x in headers) + " " + "\\" * 2)
                 lines.append(r"\hline")
-                lines.extend(" & ".join(esc(_display(x)) for x in row) + " " + "\\" * 2 for row in rows)
+                lines.extend(
+                    " & ".join(esc(_display(x)) for x in row) + " " + "\\" * 2
+                    for row in rows
+                )
                 lines.append(r"\end{tabular}")
             elif kind == "notes":
                 lines.extend(esc(x) + r"\\" for x in content)
             else:
-                lines.append(r"\begin{tabular}{ll}" if kind == "fields" else r"\begin{tabular}{llll}")
+                lines.append(
+                    r"\begin{tabular}{ll}" if kind == "fields"
+                    else r"\begin{tabular}{llll}"
+                )
                 for row in content:
                     vals = [row] if kind == "fields" else [row[0], row[1]]
                     cells = []
@@ -478,7 +534,10 @@ def _percent(value):
 
 
 def _class_table(summary, data, locations, multiple=False):
-    if (not data.get("classify", True) and not data.get("classification_completed", False)) or not locations:
+    if (
+        not data.get("classify", True)
+        and not data.get("classification_completed", False)
+    ) or not locations:
         return
     types = _types(data, len(locations))
     ranks = _rank_triplets(data, len(locations))
@@ -491,6 +550,20 @@ def _class_table(summary, data, locations, multiple=False):
         row = ([i + 1] if multiple else []) + [loc, types[i] or "N/A", *rank]
         rows.append(row)
     summary.add_table("Break Classification", headers, rows)
+
+
+def _add_summary_notes(summary, n_sim=None):
+    notes = [
+        "Estimated factors: Number of pseudo-factors selected for the full sample."
+    ]
+    if any(heading == "Break Classification" for heading, _, _ in summary.sections):
+        notes.extend([
+            "r_j, r_{j+1}: Effective numbers of factors in adjacent regimes.",
+            "r_{j,j+1}: Number of pseudo-factors in the combined adjacent regimes.",
+        ])
+    if n_sim is not None:
+        notes.append(f"Critical value computed using {n_sim} Monte Carlo replications.")
+    summary.add_notes(notes)
 
 
 def format_single_break_result_summary(result: dict[str, Any]) -> Summary:
@@ -537,8 +610,6 @@ def format_single_break_result_summary(result: dict[str, Any]) -> Summary:
         )
         if accepted_label is not None:
             breakpoint_fields.append(("Accepted breakpoint label", accepted_label))
-        report.add_fields("Breakpoint Estimation", breakpoint_fields)
-
         decision = ("Not available" if reject is None else
                     "Reject H0" if bool(reject) else "Do not reject H0")
         report.add_fields("Hypothesis Test", [
@@ -548,6 +619,7 @@ def format_single_break_result_summary(result: dict[str, Any]) -> Summary:
              _num(result.get("critical_value"))),
             ("Decision", decision),
         ])
+        report.add_fields("Breakpoint Estimation", breakpoint_fields)
     else:
         breakpoint_fields = [
             ("Estimated breakpoint", result.get("breakpoint")),
@@ -562,11 +634,8 @@ def format_single_break_result_summary(result: dict[str, Any]) -> Summary:
         loc = None
     if loc is not None:
         _class_table(report, result, [loc])
-    n_sim = result.get("monte_carlo_replications")
-    if test and n_sim is not None:
-        report.add_notes([
-            f"Critical value computed using {n_sim} Monte Carlo replications."
-        ])
+    n_sim = result.get("monte_carlo_replications") if test else None
+    _add_summary_notes(report, n_sim)
     return report
 
 
@@ -602,6 +671,7 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
     accepted_locations = _as_list(result.get("breakpoints"))
     accepted_labels = _format_observation_labels(_as_list(result.get("break_labels")))
     n_breaks = result.get("n_breaks")
+    n_sim = None
 
     if is_lr:
         candidate_locations = _as_list(
@@ -615,7 +685,8 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
                     "Reject H0" if bool(reject) else "Do not reject H0")
         report.add_fields("Hypothesis Test", [
             ("Null hypothesis", "No structural break"),
-            ("Alternative hypothesis", f"Exactly {n_breaks} structural {'break' if n_breaks == 1 else 'breaks'}"),
+            ("Alternative hypothesis", f"Exactly {n_breaks} structural "
+             f"{'break' if n_breaks == 1 else 'breaks'}"),
             ("LR statistic", _num(result.get("test_statistic"))),
             (f"Critical value ({_percent(alpha)})", _num(result.get("critical_value"))),
             ("Decision", decision),
@@ -648,9 +719,7 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
         report.add_fields("Breakpoint Estimation", breakpoint_fields)
         if accepted_for_report:
             _class_table(report, result, accepted_for_report, multiple=True)
-        n_sim = result.get("monte_carlo_replications", result.get("n_sim"))
-        if n_sim is not None:
-            report.add_notes([f"Critical value computed using {n_sim} Monte Carlo replications."])
+        n_sim = result.get("monte_carlo_replications")
     else:
         if n_breaks is None:
             n_breaks = len(accepted_locations)
@@ -660,4 +729,5 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
             ("Breakpoint labels", accepted_labels if accepted_labels else "None"),
         ])
         _class_table(report, result, accepted_locations, multiple=True)
+    _add_summary_notes(report, n_sim)
     return report

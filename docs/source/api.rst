@@ -36,6 +36,11 @@ visualize stored results.
 SingleBreakResults
 ~~~~~~~~~~~~~~~~~~
 
+Use ``break_type`` for the classification and ``lr_profile`` or
+``qml_profile`` for the corresponding profile table. The statistic and
+objective values are available in the ``lr_statistic`` and
+``qml_objective`` columns, respectively.
+
 .. autoclass:: fmbqml.single_break.results.SingleBreakResults
    :members:
    :member-order: alphabetical

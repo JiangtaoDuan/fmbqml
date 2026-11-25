@@ -1,6 +1,7 @@
 """Result object for single_break QML."""
 
 from copy import deepcopy
+from os import PathLike
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -86,18 +87,16 @@ class SingleBreakResults:
         return self._get("N")
 
     @property
-    def break_types(self) -> Any:
-        """Classification labels for the reported breakpoints, when available."""
-        return deepcopy(self._get("break_types"))
-
-    @property
     def classification_criteria(self) -> Any:
         """Factor-count comparisons used to classify the breakpoints."""
         return deepcopy(self._get("classification_criteria"))
 
     @property
     def breakpoint(self) -> int | None:
-        """Estimated breakpoint, or None when no break is accepted."""
+        """Accepted breakpoint from an LR test, or a direct QML estimate.
+
+        For an LR test, this is None when the null hypothesis is not rejected.
+        """
         return self._get("breakpoint")
 
     @property
@@ -122,7 +121,7 @@ class SingleBreakResults:
 
     @property
     def lr_profile(self) -> pd.DataFrame | None:
-        """LR statistics indexed by candidate breakpoint (independent copy)."""
+        """LR profile with candidate-breakpoint and statistic columns (independent copy)."""
         breaks, values = self._get("candidate_breaks"), self._get("lr_profile")
         if breaks is None or values is None:
             return None
@@ -137,16 +136,6 @@ class SingleBreakResults:
             return None
         return pd.DataFrame({"candidate_break": deepcopy(breaks),
                              "qml_objective": deepcopy(values)})
-
-    @property
-    def lr_values(self) -> np.ndarray | None:
-        """Raw LR profile values, returned as an independent copy."""
-        return deepcopy(self._get("lr_profile"))
-
-    @property
-    def qml_values(self) -> np.ndarray | None:
-        """Raw QML objective values, returned as an independent copy."""
-        return deepcopy(self._get("qml_profile"))
 
     @property
     def candidate_breaks(self) -> np.ndarray | None:
@@ -298,9 +287,9 @@ class SingleBreakResults:
         return deepcopy(self._get("monte_carlo_replications"))
 
     @property
-    def grid_size(self) -> Any:
-        """Stored simulation setting, if available."""
-        return deepcopy(self._get("grid_size"))
+    def grid_size(self) -> int | None:
+        """Grid size used for LR critical-value simulation, when available."""
+        return self._get("grid_size")
 
     def summary(self, include_labels: bool = True) -> U.Summary:
         """Return a structured summary of the stored QML estimate or LR test.
@@ -326,18 +315,19 @@ class SingleBreakResults:
             self,
             true_break: int | None = None,
             figsize: tuple[int, int] = (8, 4),
-            save_path: str | None = None,
+            save_path: str | PathLike[str] | None = None,
             show: bool = True
     ) -> tuple["Figure", "Axes"]:
         """Plot the stored single-break LR profile without recomputation.
 
-        Available for results returned by ``lr_test()``.
+        Available for results returned by ``lr_test()``. The marked candidate
+        is the LR-profile maximizer, regardless of the test decision.
 
         Parameters
         ----------
         true_break : int or None, default=None
             Optional known breakpoint location to mark on the plot.
-        figsize : tuple of float, default=(8, 4)
+        figsize : tuple of int, default=(8, 4)
             Figure width and height in inches.
         save_path : str or path-like or None, default=None
             Destination for the figure; no file is written when None.
@@ -368,7 +358,7 @@ class SingleBreakResults:
             self,
             true_break: int | None = None,
             figsize: tuple[int, int] = (8, 4),
-            save_path: str | None = None,
+            save_path: str | PathLike[str] | None = None,
             show: bool = True
     ) -> tuple["Figure", "Axes"]:
         """Plot the saved QML objective profile without re-estimation.
@@ -379,7 +369,7 @@ class SingleBreakResults:
         ----------
         true_break : int or None, default=None
             Optional known breakpoint location to mark on the plot.
-        figsize : tuple of float, default=(8, 4)
+        figsize : tuple of int, default=(8, 4)
             Figure width and height in inches.
         save_path : str or path-like or None, default=None
             Destination for the figure; no file is written when None.

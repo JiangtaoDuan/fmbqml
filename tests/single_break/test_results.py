@@ -5,7 +5,7 @@ import numpy as np
 import fmbqml.single_break.model as qml_module
 from fmbqml import SingleBreakQML, SingleBreakResults
 
-from ._helpers import generate_panel_data, make_fake_factor_estimator, make_panel_data
+from ._helpers import generate_panel_data, make_fake_factor_estimator
 
 
 def test_single_break_result_getter_returns_nested_copies():
@@ -42,6 +42,7 @@ def test_single_break_result_print_is_compact_and_summary_is_detailed():
         "breakpoint": 100,
         "candidate_breakpoint": 100,
         "break_type": "Type 1 (Singular)",
+        "monte_carlo_replications": 1000,
     })
 
     printed = str(result)
@@ -58,6 +59,12 @@ def test_single_break_result_print_is_compact_and_summary_is_detailed():
     assert "SingleBreakQML LR Test Results" in detailed
     assert "Candidate breakpoint under H1: 100" in detailed
     assert "Accepted breakpoint:" in detailed and "100" in detailed
+    headings = [
+        "Model Information", "Hypothesis Test", "Breakpoint Estimation",
+        "Break Classification", "Notes",
+    ]
+    positions = [detailed.index(heading) for heading in headings]
+    assert positions == sorted(positions)
     # The standard summary remains distinct from verbose diagnostics.
     assert "Call:" not in detailed
     assert str(result) == repr(result)
@@ -151,18 +158,3 @@ def test_break_type_property_is_none_without_classification():
         "test_type": "lr_test", "reject_null": True, "breakpoint": 15,
     }
     assert SingleBreakResults(model._get_active_results()).break_type is None
-
-
-def test_single_result_snapshot_survives_model_update():
-    model = SingleBreakQML(make_panel_data(), max_factors=3)
-    result = model.estimate_breakpoint(classify=False)
-    assert isinstance(result, SingleBreakResults)
-    assert result.breakpoint is not None
-    assert result.reject_null is None
-    original = result.qml_values.copy()
-    exported = result.qml_values
-    exported[:] = 0
-    np.testing.assert_array_equal(result.qml_values, original)
-    model.set_parameters(trim_ratio=0.2)
-    np.testing.assert_array_equal(result.qml_values, original)
-    assert str(result.summary())

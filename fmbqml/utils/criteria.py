@@ -61,6 +61,23 @@ def get_criterion_name(criterion: int | str) -> str:
     """
     Return the string name of a factor-selection criterion.
 
+    Parameters
+    ----------
+    criterion : int or str
+        Factor-selection criterion, specified as an integer in
+        {0,1,2,3,4,5,6,7} or as a criterion name.
+        String names are case-insensitive.
+
+    Returns
+    -------
+    str
+        Standardized name of the selected criterion.
+
+    Raises
+    ------
+    ValueError
+        If the criterion is invalid.
+
     Examples
     --------
     >>> get_criterion_name(0)

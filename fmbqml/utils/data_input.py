@@ -84,6 +84,14 @@ def prepare_input_data(
         Copy of the original input data.
     row_index : pandas.Index or None
         Original row index if X is a DataFrame; otherwise None.
+
+    Raises
+    ------
+    TypeError
+        If the input cannot be converted to a real-valued numeric array.
+    ValueError
+        If the input contains complex values, NaN or Inf, has an invalid
+        shape, has insufficient observations, or lacks time variation.
     """
     data_array = _validate_break_panel(X)
     if isinstance(X, pd.DataFrame):
@@ -123,6 +131,14 @@ def prepare_multi_input_data(
         Original column labels when ``X`` is a DataFrame.
     is_dataframe : bool
         Whether the supplied input was a DataFrame.
+
+    Raises
+    ------
+    TypeError
+        If the input cannot be converted to a real-valued numeric array.
+    ValueError
+        If the input contains complex values, NaN or Inf, has an invalid
+        shape, has insufficient observations, or lacks time variation.
     """
     data_array = _validate_break_panel(X)
     if isinstance(X, pd.DataFrame):

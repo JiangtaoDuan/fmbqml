@@ -1,5 +1,7 @@
 """Tests for multiple-break result objects and reporting."""
 
+import ast
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -7,6 +9,36 @@ import pytest
 from fmbqml import MultiBreakQML, MultiBreakResults
 
 from ._helpers import generate_panel_data, make_fake_ic_path
+
+
+def test_summary_wraps_long_breakpoint_fields():
+    breakpoints = [119, 287, 592, 613, 732, 810, 925, 1032, 1145, 1260, 1380, 1492]
+    labels = [f"{year}-01" for year in range(2000, 2012)]
+    result = MultiBreakResults({
+        "test_type": "mqml_joint", "T": 1600, "N": 10,
+        "n_breaks": len(breakpoints), "breakpoints": breakpoints,
+        "break_labels": labels,
+    })
+    lines = str(result.summary()).splitlines()
+
+    for field, expected in (("Estimated breakpoints:", breakpoints),
+                            ("Breakpoint labels:", labels)):
+        start = next(i for i, line in enumerate(lines) if field in line)
+        value_column = lines[start].index("[")
+        field_lines = [lines[start]]
+        while not field_lines[-1].endswith("]"):
+            field_lines.append(lines[start + len(field_lines)])
+        assert len(field_lines) > 1
+        assert all(len(line) <= 80 for line in field_lines)
+        assert all(line.startswith(" " * value_column) for line in field_lines[1:])
+        value_text = " ".join(line[value_column:] for line in field_lines)
+        if field == "Breakpoint labels:":
+            assert value_text == "[" + ", ".join(expected) + "]"
+        else:
+            assert ast.literal_eval(value_text) == expected
+
+    assert result.breakpoints == breakpoints
+    assert result.break_labels == labels
 
 
 def test_multiple_break_result_getters_return_nested_copies():
@@ -73,6 +105,12 @@ def test_multiple_break_result_print_is_compact_and_summary_is_detailed():
     assert "Model Information" in detailed
     assert "Hypothesis Test" in detailed
     assert "Break Classification" in detailed
+    headings = [
+        "Model Information", "Hypothesis Test", "Breakpoint Estimation",
+        "Break Classification", "Notes",
+    ]
+    positions = [detailed.index(heading) for heading in headings]
+    assert positions == sorted(positions)
     assert "Prespecified number of breaks" not in detailed
     assert "Candidate breakpoints under H1: [150, 300, 450]" in detailed
     assert "Accepted breakpoints:" in detailed and "[150, 300, 450]" in detailed

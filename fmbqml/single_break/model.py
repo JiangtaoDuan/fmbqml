@@ -16,7 +16,7 @@ from fmbqml.factor_tools import (
 )
 from fmbqml.single_break.qml_profile import compute_single_break_qml_profile
 from fmbqml.statistical_tools import critical_value_lr_hac_m, select_critical_value
-from fmbqml.statistical_tools.critical_values import _validate_n_jobs
+from fmbqml.statistical_tools.critical_values import _SINGLE_LR_GRID_SIZE, _validate_n_jobs
 from fmbqml.utils.formatting import _DisplayDict, _FactorEstimatesDict
 
 from .results import SingleBreakResults
@@ -26,14 +26,13 @@ _logger = logging.getLogger(__name__)
 
 class SingleBreakQML:
     """
-    SingleBreakQML is a Python class for detecting and estimating a single structural break in approximate factor models
-    using quasi-maximum likelihood methods. The class provides functionality for validating panel data input, estimating
-    the number of latent factors, computing factor estimates, performing likelihood ratio tests for structural breaks,
-    estimating the most likely breakpoint location, and classifying the type of break. In addition to break detection,
-    the class also includes methods for retrieving estimated factors and loadings
-    and updating model data or parameters for repeated analysis. Analysis methods
-    return result objects for summaries and other result access. LR test results
-    and direct breakpoint-estimation results are stored separately.
+    Detect and estimate a single structural break in an approximate factor model.
+
+    The model validates panel data, estimates factors, performs likelihood-ratio
+    tests, estimates breakpoint locations, and classifies break types. It also
+    provides methods to retrieve factor estimates and update data or parameters.
+    Analysis methods return result objects for summaries and result access. LR
+    test and direct breakpoint-estimation results are stored separately.
     """
 
     # Data and dimensions are protected; configuration changes use validated setters.
@@ -43,7 +42,9 @@ class SingleBreakQML:
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name == "_X" and "_X" in self.__dict__:
-            raise AttributeError("Internal panel data cannot be replaced directly; use set_data().")
+            raise AttributeError(
+                "Internal panel data cannot be replaced directly; use set_data()."
+            )
         if name in self._CONFIG_SETTINGS and name in self.__dict__:
             self.set_parameters(**{name: value})
             return
@@ -331,7 +332,8 @@ class SingleBreakQML:
         -------
         SingleBreakResults
             Result object providing attribute-based access to the LR test statistics.
-            Printing the result displays a concise overview. Call result.summary() for the complete statistical report.
+            Printing the result displays a concise overview. Call
+            ``result.summary()`` for the complete statistical report.
             The LR and QML profiles remain available through result attributes.
 
         Notes
@@ -430,6 +432,7 @@ class SingleBreakQML:
             'lr_profile': lr_profile,
             'qml_profile': qml_profile,
             'monte_carlo_replications': n_sim,
+            'grid_size': _SINGLE_LR_GRID_SIZE,
             'random_state': random_state,
             'classify': bool(classify),
             'max_factors': self.max_factors,
@@ -642,8 +645,11 @@ class SingleBreakQML:
 
         Raises
         ------
+        TypeError
+            If ``new_data`` cannot be converted to a real-valued numeric array.
         ValueError
-            If the new panel is invalid for the current model settings.
+            If the new panel contains invalid values, has an invalid shape,
+            lacks time variation, or is incompatible with the current model settings.
         """
 
         new_X, new_original_data, new_row_index = U.prepare_input_data(new_data)
@@ -666,7 +672,10 @@ class SingleBreakQML:
         object.__setattr__(self, "max_factors", new_max_factors)
 
         self._reset_state()
-        _logger.info("Updated single-break input data (T=%d, N=%d); cleared cached state.", self.T, self.N)
+        _logger.info(
+            "Updated single-break input data (T=%d, N=%d); cleared cached state.",
+            self.T, self.N,
+        )
 
         return self
 
@@ -711,7 +720,8 @@ class SingleBreakQML:
         Raises
         ------
         ValueError
-            If any supplied setting is invalid for the current panel.
+            If a supplied parameter is invalid or outside its allowed range
+            for the current panel.
         """
 
         new_trim_ratio = (
@@ -740,7 +750,8 @@ class SingleBreakQML:
 
         self._reset_state()
         _logger.info(
-            "Updated single-break model parameters (trim_ratio=%s, max_factors=%d, factor_criterion=%s); cleared cached state.",
+            "Updated single-break model parameters (trim_ratio=%s, "
+            "max_factors=%d, factor_criterion=%s); cleared cached state.",
             self.trim_ratio, self.max_factors, self.factor_criterion,
         )
 

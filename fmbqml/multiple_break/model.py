@@ -42,7 +42,9 @@ class MultiBreakQML:
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name == "_X" and "_X" in self.__dict__:
-            raise AttributeError("Internal panel data cannot be replaced directly; use set_data().")
+            raise AttributeError(
+                "Internal panel data cannot be replaced directly; use set_data()."
+            )
         if name in self._CONFIG_SETTINGS and name in self.__dict__:
             self.set_parameters(**{name: value})
             return
@@ -97,6 +99,9 @@ class MultiBreakQML:
             trim_ratio: float = 0.1,
     ) -> None:
         """
+        Initialize a MultiBreakQML object for joint estimation
+        and testing of multiple structural breaks in factor models.
+
         Parameters
         ----------
         X : np.ndarray or pandas.DataFrame
@@ -211,7 +216,8 @@ class MultiBreakQML:
         Raises
         ------
         ValueError
-            If :meth:`estimate_breaks_jointly` has not been run.
+            If ``estimate_breaks_jointly()`` has not been run or no
+            estimated breakpoints are available for classification.
         """
         verbose = U.validate_boolean(verbose, "verbose")
         if not self.joint_estimated:
@@ -284,6 +290,8 @@ class MultiBreakQML:
 
         If validation or any stage of the computation fails, the most recent
         successfully completed joint LR result remains available on the model.
+        Each observed regime must contain at least as many observations as
+        estimated factors as well as satisfy the trimming requirement.
         """
         start_time = perf_counter()
         _logger.info(
@@ -323,7 +331,7 @@ class MultiBreakQML:
             "T": self.T,
             "N": self.N,
             "classify": bool(classify),
-            "n_sim": n_sim,
+            "monte_carlo_replications": n_sim,
         })
         # Preserve the partition selected under H1 separately from the
         # breakpoints accepted after the joint sup-LR test.
@@ -399,6 +407,9 @@ class MultiBreakQML:
         -----
         If optimization or optional classification fails, the most recent
         successfully completed joint-estimation result remains available.
+        Each regime must satisfy the trimming requirement and contain at least
+        as many observations as estimated factors. If the configured maximum
+        is infeasible, the search is restricted and a warning is issued.
         """
         classify = U.validate_boolean(classify, "classify")
         start_time = perf_counter()
@@ -456,7 +467,9 @@ class MultiBreakQML:
         else:
             flat_breaks = np.asarray(breakpoints).flatten()
 
-            if len(flat_breaks) == 0 or len(flat_breaks) == 1 and str(flat_breaks[0]) == "no breakpoint":
+            if len(flat_breaks) == 0 or (
+                len(flat_breaks) == 1 and str(flat_breaks[0]) == "no breakpoint"
+            ):
                 breakpoints = []
             else:
                 breakpoints = sorted({int(b) for b in flat_breaks})
@@ -510,7 +523,8 @@ class MultiBreakQML:
         self._joint_results = joint_results
         self.joint_estimated = True
         _logger.info(
-            "Completed joint multiple-break estimation (n_breaks=%d, breakpoints=%s, runtime=%.3fs).",
+            "Completed joint multiple-break estimation "
+            "(n_breaks=%d, breakpoints=%s, runtime=%.3fs).",
             joint_results["n_breaks"],
             joint_results["breakpoints"],
             joint_results["runtime_seconds"],
@@ -625,7 +639,10 @@ class MultiBreakQML:
         object.__setattr__(self, "N", new_N)
 
         self._reset_state()
-        _logger.info("Updated multiple-break input data (T=%d, N=%d); cleared cached state.", self.T, self.N)
+        _logger.info(
+            "Updated multiple-break input data (T=%d, N=%d); cleared cached state.",
+            self.T, self.N,
+        )
 
         return self
 
@@ -711,7 +728,8 @@ class MultiBreakQML:
 
         self._reset_state()
         _logger.info(
-            "Updated multiple-break model parameters (max_break=%d, max_factors=%d, factor_criterion=%s, trim_ratio=%s); cleared cached state.",
+            "Updated multiple-break model parameters (max_break=%d, "
+            "max_factors=%d, factor_criterion=%s, trim_ratio=%s); cleared cached state.",
             self.max_break, self.max_factors, self.factor_criterion, self.trim_ratio,
         )
 

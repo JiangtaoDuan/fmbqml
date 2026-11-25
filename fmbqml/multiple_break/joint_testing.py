@@ -112,6 +112,14 @@ def _run_joint_sup_lr(
             "The requested number of breaks is infeasible under trim_ratio: "
             f"({n_breaks + 1}) * {min_length} > {T}."
         )
+    effective_min_length = max(min_length, F_hat.shape[1])
+    if (n_breaks + 1) * effective_min_length > T:
+        raise ValueError(
+            f"The requested number of breaks is infeasible with {F_hat.shape[1]} "
+            f"estimated factors: each regime requires at least "
+            f"{effective_min_length} observations, but "
+            f"({n_breaks + 1}) * {effective_min_length} > {T}."
+        )
     grid_min_length = max(1, int(np.ceil(grid_size * trim_ratio)))
     if grid_size < 10 or (n_breaks + 1) * grid_min_length > grid_size:
         raise ValueError("grid_size is too small for n_breaks and trim_ratio.")

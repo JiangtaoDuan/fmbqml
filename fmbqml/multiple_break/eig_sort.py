@@ -7,23 +7,27 @@ from scipy.sparse.linalg import eigs
 def eig_sort(X, r):
 
     """
-    Perform eigenvalue decomposition of a square matrix X, sort the eigenvalues
-    in descending order, and return the leading r eigenvectors together with the
-    corresponding diagonal eigenvalue matrix.
+    Decompose a square matrix and return up to ``r`` sorted eigenpairs.
+
+    If all eigenvalues are numerically real, they are sorted by value
+    in descending order. Otherwise, all selected eigenpairs are sorted
+    by the magnitude of their eigenvalues. For a non-Hermitian matrix
+    with ``r < n - 1``, the sparse solver first selects ``r`` eigenpairs
+    by magnitude before this sorting step.
 
     Parameters
     ----------
     X : array-like, shape (n, n)
         Input square matrix.
     r : int
-        Number of leading eigenvalues/eigenvectors to retain.
+        Number of eigenpairs to retain, capped at the matrix dimension.
 
     Returns
     -------
-    Us : ndarray, shape (n, r)
-        The leading r eigenvectors after sorting.
-    Ds : ndarray, shape (r, r)
-        Diagonal matrix containing the corresponding leading r eigenvalues.
+    Us : ndarray, shape (n, min(r, n))
+        Selected eigenvectors after sorting.
+    Ds : ndarray, shape (min(r, n), min(r, n))
+        Diagonal matrix containing the corresponding eigenvalues.
     """
 
     X = np.asarray(X)

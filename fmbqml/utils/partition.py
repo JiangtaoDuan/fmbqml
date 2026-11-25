@@ -13,10 +13,45 @@ def optimize_additive_partition(
 ) -> tuple[float, list[int]]:
     """Optimize an additive criterion over exactly ``n_segments`` segments.
 
-    ``values[start, end]`` is the score of the half-open segment [start, end).
-    Dynamic programming enforces ``min_length`` and backtracks the optimal
-    internal endpoints. Infinite scores mark unusable paths; if no finite
-    complete partition exists, a ``RuntimeError`` is raised.
+    ``values[start, end]`` is the score of the half-open segment
+    ``[start, end)``. Dynamic programming enforces ``min_length``
+    and backtracks the optimal internal endpoints. Infinite scores
+    can be used to mark inadmissible segments: use positive infinity
+    when minimizing and negative infinity when maximizing. If no
+    finite complete partition exists, a ``RuntimeError`` is raised.
+
+    Parameters
+    ----------
+    values : ndarray of shape (T + 1, T + 1)
+        Segment-score matrix. ``values[start, end]`` contains the
+        score associated with the half-open segment ``[start, end)``.
+    n_segments : int
+        Exact number of segments in the partition.
+    min_length : int
+        Minimum number of observations required in each segment.
+    maximize : bool, default=False
+        Whether to maximize the additive criterion. If False, the
+        criterion is minimized.
+
+    Returns
+    -------
+    optimum : float
+        Optimal value of the additive criterion.
+    breakpoints : list of int
+        Internal segment boundaries in ascending order, using
+        zero-based indexing.
+
+    Raises
+    ------
+    TypeError
+        If ``n_segments`` or ``min_length`` is not an integer, or if
+        ``values`` cannot be converted to a floating-point array.
+    ValueError
+        If ``values`` is not a square matrix, contains NaN, the integer
+        arguments are not positive, or no feasible partition exists
+        under the minimum segment length.
+    RuntimeError
+        If no finite complete partition is found.
     """
     values = np.asarray(values, dtype=float)
     if values.ndim != 2 or values.shape[0] != values.shape[1]:

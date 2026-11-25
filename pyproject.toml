@@ -59,6 +59,6 @@ test = [
     "pytest>=7.0",
 ]
 docs = [
-    "sphinx>=7.2",
-    "furo>=2024.1.29",
+    "sphinx>=8.2",
+    "furo",
 ]

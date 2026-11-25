@@ -2,11 +2,16 @@
 
 """Plotting helpers for LR and QML result profiles."""
 
-from typing import Any
+from os import PathLike
+from typing import TYPE_CHECKING, Any
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+
+if TYPE_CHECKING:
+    from matplotlib.axes import Axes
+    from matplotlib.figure import Figure
 
 
 def _break_label(result):
@@ -22,11 +27,38 @@ def plot_lr_profile(
         result: dict[str, Any],
         true_break: int | None = None,
         figsize: tuple[int, int] = (8, 4),
-        save_path: str | None = None,
+        save_path: str | PathLike[str] | None = None,
         show: bool = True
-):
+) -> tuple["Figure", "Axes"]:
     """
-    Plot the LR profile for single-break analysis.
+    Plot the likelihood-ratio profile for single-break analysis.
+
+    Parameters
+    ----------
+    result : dict
+        Result dictionary containing candidate breakpoint locations
+        and the corresponding LR statistics.
+    true_break : int or None, default=None
+        True breakpoint location to display, if known.
+    figsize : tuple of int, default=(8, 4)
+        Figure width and height in inches.
+    save_path : str or os.PathLike or None, default=None
+        Path at which to save the figure. If None, the figure is not saved.
+    show : bool, default=True
+        Whether to display the figure.
+
+    Returns
+    -------
+    fig : matplotlib.figure.Figure
+        Generated figure.
+    ax : matplotlib.axes.Axes
+        Axes containing the LR profile.
+
+    Raises
+    ------
+    ValueError
+        If the result dictionary does not contain the LR profile
+        and candidate breakpoint locations.
     """
     if "candidate_breaks" not in result or "lr_profile" not in result:
         raise ValueError(
@@ -47,17 +79,16 @@ def plot_lr_profile(
         label="LR statistic"
     )
 
-    # Read the current result-object field names.
-    estimated_break = result.get("candidate_breakpoint")
-    if estimated_break is None:
-        estimated_break = result.get("breakpoint")
+    candidate_break = result.get("candidate_breakpoint")
+    if candidate_break is None:
+        candidate_break = result.get("breakpoint")
 
-    if estimated_break is not None:
+    if candidate_break is not None:
         ax.axvline(
-            estimated_break,
+            candidate_break,
             color="red",
             linestyle="--",
-            label=_break_label(result)
+            label="Candidate breakpoint"
         )
 
     if true_break is not None:
@@ -98,11 +129,38 @@ def plot_qml_profile(
         result: dict[str, Any],
         true_break: int | None = None,
         figsize: tuple[int, int] = (8, 4),
-        save_path: str | None = None,
+        save_path: str | PathLike[str] | None = None,
         show: bool = True
-):
+) -> tuple["Figure", "Axes"]:
     """
     Plot the QML objective profile for single-break analysis.
+
+    Parameters
+    ----------
+    result : dict
+        Result dictionary containing candidate breakpoint locations
+        and the corresponding QML objective values.
+    true_break : int or None, default=None
+        True breakpoint location to display, if known.
+    figsize : tuple of int, default=(8, 4)
+        Figure width and height in inches.
+    save_path : str or os.PathLike or None, default=None
+        Path at which to save the figure. If None, the figure is not saved.
+    show : bool, default=True
+        Whether to display the figure.
+
+    Returns
+    -------
+    fig : matplotlib.figure.Figure
+        Generated figure.
+    ax : matplotlib.axes.Axes
+        Axes containing the QML profile.
+
+    Raises
+    ------
+    ValueError
+        If the result dictionary does not contain the QML profile
+        and candidate breakpoint locations.
     """
     if "candidate_breaks" not in result or "qml_profile" not in result:
         raise ValueError(
@@ -122,7 +180,7 @@ def plot_qml_profile(
         label="QML objective"
     )
 
-    # Read the current result-object field names.
+    # Retrieve the estimated breakpoint from the stored result.
     estimated_break = result.get("candidate_breakpoint")
     if estimated_break is None:
         estimated_break = result.get("breakpoint")
@@ -162,7 +220,21 @@ def plot_qml_profile(
 
 def _find_column(df: pd.DataFrame, candidates: list[str]):
     """
-    Find a column using a list of candidate names.
+    Find a DataFrame column matching one of the candidate names.
+
+    Column matching is case-insensitive.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        DataFrame in which to search for a column.
+    candidates : list of str
+        Candidate column names, checked in the supplied order.
+
+    Returns
+    -------
+    str or None
+        Matching column name, or None if no candidate is found.
     """
     column_map = {str(col).lower(): col for col in df.columns}
 
@@ -178,14 +250,43 @@ def plot_ic_path(
         result: dict[str, Any],
         figsize: tuple[int, int] = (8, 4),
         plot_loss: bool = True,
-        save_path: str | None = None,
+        save_path: str | PathLike[str] | None = None,
         show: bool = True
-):
+) -> tuple["Figure", "Axes"]:
     """
-    Plot the information criterion path for joint multiple-break estimation.
+    Plot the information-criterion path for joint multiple-break estimation.
 
     If a QML loss column is available, it can also be plotted on a secondary
     vertical axis.
+
+    Parameters
+    ----------
+    result : dict
+        Result dictionary containing the information-criterion path,
+        selected number of breaks, and associated QML losses if available.
+    figsize : tuple of int, default=(8, 4)
+        Figure width and height in inches.
+    plot_loss : bool, default=True
+        Whether to plot the QML loss on a secondary vertical axis
+        when the corresponding column is available.
+    save_path : str or os.PathLike or None, default=None
+        Path at which to save the figure. If None, the figure is not saved.
+    show : bool, default=True
+        Whether to display the figure.
+
+    Returns
+    -------
+    fig : matplotlib.figure.Figure
+        Generated figure.
+    ax : matplotlib.axes.Axes
+        Primary axes containing the information-criterion path.
+
+    Raises
+    ------
+    ValueError
+        If the information-criterion path is unavailable or empty,
+        or if neither the information criterion nor QML loss column
+        can be identified.
     """
     ic_path = result.get("ic_path", None)
 

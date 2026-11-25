@@ -9,7 +9,7 @@ in a virtual environment:
 
 .. code-block:: console
 
-   pip install fmbqml
+   python -m pip install fmbqml
 
 The PyPI release may differ from the version documented here. To install the
 version in a local source checkout, follow the instructions below.
@@ -22,7 +22,7 @@ project directory:
 
 .. code-block:: console
 
-   pip install .
+   python -m pip install .
 
 Check the installation
 ----------------------

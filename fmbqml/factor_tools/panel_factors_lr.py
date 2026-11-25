@@ -5,15 +5,10 @@ import numpy as np
 
 def estimate_panel_factors_lr(X, r):
     """
-    MATLAB-style factor-normalized panel factor estimation.
+    Estimate factor-normalized panel factors using singular value decomposition.
 
-    This function corresponds to the MATLAB code:
-
-        XX = X * X' / (N * T)
-        [Fhat0, eigval, Fhat1] = svd(XX)
-        factor = Fhat0(:, 1:r) * sqrt(T)
-        lambda = X' * factor / T
-        VNT = eigval(1:r, 1:r)
+    The leading left singular vectors of ``X @ X.T / (N * T)`` are scaled
+    by ``sqrt(T)``. Loadings are computed as ``X.T @ factor / T``.
 
     Normalization
     -------------
