@@ -2,7 +2,6 @@
 
 import numpy as np
 import pandas as pd
-import pytest
 
 import fmbqml.single_break.model as qml_module
 from fmbqml import SingleBreakQML, SingleBreakResults

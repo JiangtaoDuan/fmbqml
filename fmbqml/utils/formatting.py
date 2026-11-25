@@ -683,10 +683,13 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
         reject = result.get("reject_null")
         decision = ("Not available" if reject is None else
                     "Reject H0" if bool(reject) else "Do not reject H0")
+        alternative_hypothesis = (
+            f"Exactly {n_breaks} structural "
+            f"{'break' if n_breaks == 1 else 'breaks'}"
+        )
         report.add_fields("Hypothesis Test", [
             ("Null hypothesis", "No structural break"),
-            ("Alternative hypothesis", f"Exactly {n_breaks} structural "
-             f"{'break' if n_breaks == 1 else 'breaks'}"),
+            ("Alternative hypothesis", alternative_hypothesis),
             ("LR statistic", _num(result.get("test_statistic"))),
             (f"Critical value ({_percent(alpha)})", _num(result.get("critical_value"))),
             ("Decision", decision),

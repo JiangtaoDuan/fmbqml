@@ -24,8 +24,8 @@ from .formatting import (
 )
 from .partition import optimize_additive_partition
 from .plotting import (
-    plot_lr_profile,
     plot_ic_path,
+    plot_lr_profile,
     plot_qml_profile,
 )
 from .safe_logdet import safe_logdet
@@ -50,8 +50,8 @@ __all__ = [
     "map_breakpoints_to_labels",
     "normalize_factor_criterion",
     "optimize_additive_partition",
-    "plot_lr_profile",
     "plot_ic_path",
+    "plot_lr_profile",
     "plot_qml_profile",
     "prepare_input_data",
     "prepare_multi_input_data",

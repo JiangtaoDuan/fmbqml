@@ -16,7 +16,10 @@ from fmbqml.factor_tools import (
 )
 from fmbqml.single_break.qml_profile import compute_single_break_qml_profile
 from fmbqml.statistical_tools import critical_value_lr_hac_m, select_critical_value
-from fmbqml.statistical_tools.critical_values import _SINGLE_LR_GRID_SIZE, _validate_n_jobs
+from fmbqml.statistical_tools.critical_values import (
+    _SINGLE_LR_GRID_SIZE,
+    _validate_n_jobs,
+)
 from fmbqml.utils.formatting import _DisplayDict, _FactorEstimatesDict
 
 from .results import SingleBreakResults

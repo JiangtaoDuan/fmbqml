@@ -356,7 +356,9 @@ def test_joint_estimation_builds_qml_cost_matrix_once(monkeypatch):
 
 
 def test_spectral_radius_uses_maximum_eigenvalue_modulus():
-    from fmbqml.multiple_break.joint_estimation import _estimate_factor_var_spectral_radius
+    from fmbqml.multiple_break.joint_estimation import (
+        _estimate_factor_var_spectral_radius,
+    )
 
     phi = np.diag([-0.9, 0.2])
     factors = np.zeros((20, 2))
