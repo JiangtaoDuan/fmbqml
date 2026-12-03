@@ -223,6 +223,7 @@ def test_single_break_public_boolean_options_are_validated():
     with pytest.raises(TypeError, match="verbose"):
         model.classify_break(verbose="false")
 
+
 def test_classify_break_requires_stored_estimated_breakpoint():
     model = SingleBreakQML(
         np.arange(80, dtype=float).reshape(20, 4),

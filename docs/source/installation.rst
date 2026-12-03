@@ -24,6 +24,13 @@ project directory:
 
    python -m pip install .
 
+For development, install the source in editable mode with the test, lint,
+packaging, and documentation tools:
+
+.. code-block:: console
+
+   python -m pip install -e ".[dev]"
+
 Check the installation
 ----------------------
 

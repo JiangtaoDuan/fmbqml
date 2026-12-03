@@ -145,8 +145,14 @@ def test_prespecified_lr_can_skip_classification(monkeypatch):
 
 
 def test_joint_lr_result_nonrejection():
-    result = MultiBreakResults({"test_type": "joint_sup_lr", "reject_null": False,
-                               "breakpoints": [], "candidate_breakpoints": [20]})
+    result = MultiBreakResults(
+        {
+            "test_type": "joint_sup_lr",
+            "reject_null": False,
+            "breakpoints": [],
+            "candidate_breakpoints": [20],
+        }
+    )
     assert result.breakpoints == []
     candidates = result.candidate_breakpoints
     candidates.append(30)
@@ -158,13 +164,15 @@ def test_public_joint_lr_accessors_preserve_candidate_breaks(reject):
     model = MultiBreakQML(generate_panel_data(T=80, N=8), max_break=2, max_factors=3)
     model.joint_tested = True
     model._joint_test_results = {
-        "breakpoints": [20, 50], "reject_null": reject,
+        "breakpoints": [20, 50],
+        "reject_null": reject,
         "break_types": ["Type 1 (Singular)", "Type 2 (Rotational)"],
     }
     assert MultiBreakResults(model._joint_test_results).reject_null is reject
     assert MultiBreakResults(model._joint_test_results).breakpoints == [20, 50]
     assert MultiBreakResults(model._joint_test_results).break_types == [
-        "Type 1 (Singular)", "Type 2 (Rotational)"
+        "Type 1 (Singular)",
+        "Type 2 (Rotational)",
     ]
 
 
@@ -217,8 +225,9 @@ def test_factor_normalization_is_scale_invariant():
     for scale in (1e-8, 1e-4, 1e4, 1e8):
         candidate = _normalize_factors(scale * factors)
         np.testing.assert_allclose(candidate, baseline, atol=2e-13, rtol=2e-13)
-        np.testing.assert_allclose(candidate.T @ candidate / len(candidate),
-                                   np.eye(3), atol=2e-13)
+        np.testing.assert_allclose(
+            candidate.T @ candidate / len(candidate), np.eye(3), atol=2e-13
+        )
 
 
 def test_factor_normalization_rejects_real_rank_deficiency():

@@ -109,7 +109,6 @@ def factors_em(x, kmax, jj, DEMEAN, verbose=False):
     # =========================================================================
 
     while err > 0.000001 and it < maxit:
-
         it += 1
 
         if verbose:
@@ -254,7 +253,6 @@ def baing(X, kmax, jj):
     IC1 = np.zeros(kmax + 1)
 
     for i in range(kmax, 0, -1):
-
         Fhat_i = Fhat0[:, :i]
 
         lambda_i = Lambda0[:, :i]
@@ -355,7 +353,6 @@ def minindc(x):
     seq = np.arange(1, nrows + 1)
 
     for i in range(ncols):
-
         min_i = np.min(x[:, i])
 
         colmin_i = seq * ((x[:, i] - min_i) == 0)
@@ -401,7 +398,6 @@ def transform_data(x2, DEMEAN):
     N = x2.shape[1]
 
     if DEMEAN == 0:
-
         mut = np.tile(np.zeros(N), (T, 1))
 
         sdt = np.tile(np.ones(N), (T, 1))
@@ -409,7 +405,6 @@ def transform_data(x2, DEMEAN):
         x22 = x2.copy()
 
     elif DEMEAN == 1:
-
         mut = np.tile(np.mean(x2, axis=0), (T, 1))
 
         sdt = np.tile(np.ones(N), (T, 1))
@@ -417,7 +412,6 @@ def transform_data(x2, DEMEAN):
         x22 = x2 - mut
 
     elif DEMEAN == 2:
-
         mut = np.tile(np.mean(x2, axis=0), (T, 1))
 
         sdt = np.tile(np.std(x2, axis=0, ddof=1), (T, 1))
@@ -425,11 +419,10 @@ def transform_data(x2, DEMEAN):
         x22 = (x2 - mut) / sdt
 
     elif DEMEAN == 3:
-
         mut = np.full_like(x2, np.nan)
 
         for t in range(T):
-            mut[t, :] = np.mean(x2[:t + 1, :], axis=0)
+            mut[t, :] = np.mean(x2[: t + 1, :], axis=0)
 
         sdt = np.tile(np.std(x2, axis=0, ddof=1), (T, 1))
 

@@ -1,4 +1,3 @@
-
 """Joint QML estimation for multiple factor-model breakpoints."""
 
 import warnings
@@ -51,14 +50,14 @@ def _estimate_factor_var_spectral_radius(F_hat):
 
 
 def joint_estimation(
-        X,
-        min_segment_length,
-        max_factors,
-        max_break,
-        min_break,
-        factor_criterion,
-        *,
-        standardize=False,
+    X,
+    min_segment_length,
+    max_factors,
+    max_break,
+    min_break,
+    factor_criterion,
+    *,
+    standardize=False,
 ):
     """
     Jointly estimate multiple structural breakpoints using the QML criterion.
@@ -160,9 +159,7 @@ def joint_estimation(
 
     rho_hat = _estimate_factor_var_spectral_radius(F_hat)
 
-    penalty_per_break = (
-        np.log(min(N, T)) * (r_full ** 2) * (1.0 + abs(rho_hat))
-    )
+    penalty_per_break = np.log(min(N, T)) * (r_full**2) * (1.0 + abs(rho_hat))
 
     first_m = 0 if min_break == 0 else min_break
 
@@ -182,7 +179,6 @@ def joint_estimation(
     )
 
     for m in range(first_m, max_break + 1):
-
         if m == 0:
             breakpoints = []
             raw_min_value = np.nan
@@ -203,37 +199,33 @@ def joint_estimation(
         raw_loss_store[int(m)] = raw_min_value
 
         loss_values[int(m)] = float(loss_m)
-        ic_values[int(m)] = float(
-            loss_m + m * penalty_per_break
-        )
+        ic_values[int(m)] = float(loss_m + m * penalty_per_break)
 
     valid_ms = range(first_m, max_break + 1)
     m_hat = min(valid_ms, key=lambda m: ic_values[m])
 
-    breakpoints_qml = (
-        "no breakpoint" if m_hat == 0 else breakpoint_store[m_hat]
-    )
+    breakpoints_qml = "no breakpoint" if m_hat == 0 else breakpoint_store[m_hat]
 
     ic_path = []
 
     for m in range(first_m, max_break + 1):
         raw_value = raw_loss_store[m]
 
-        ic_path.append({
-            "m": int(m),
-            "IC": float(ic_values[m]),
-            "loss": float(loss_values[m]),
-            "estimated_breakpoints": breakpoint_store[m],
-            "n_factors": int(r_full),
-            "rho": float(rho_hat),
-            "penalty_per_break": float(penalty_per_break),
-            "raw_find_min_qml_value": (
-                None
-                if m == 0 or not np.isfinite(raw_value)
-                else float(raw_value)
-            ),
-            "standardize": bool(standardize),
-        })
+        ic_path.append(
+            {
+                "m": int(m),
+                "IC": float(ic_values[m]),
+                "loss": float(loss_values[m]),
+                "estimated_breakpoints": breakpoint_store[m],
+                "n_factors": int(r_full),
+                "rho": float(rho_hat),
+                "penalty_per_break": float(penalty_per_break),
+                "raw_find_min_qml_value": (
+                    None if m == 0 or not np.isfinite(raw_value) else float(raw_value)
+                ),
+                "standardize": bool(standardize),
+            }
+        )
 
     return breakpoints_qml, int(m_hat), ic_path
 

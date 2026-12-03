@@ -1,4 +1,3 @@
-
 """Utilities for validating and labeling breakpoint locations."""
 
 from collections.abc import Iterable
@@ -94,10 +93,8 @@ def compute_min_segment_length(T: int, trim_ratio: float) -> int:
 
     return min_segment_length
 
-def map_breakpoint_to_label(
-        breakpoint: int | None,
-        index
-) -> Any | None:
+
+def map_breakpoint_to_label(breakpoint: int | None, index) -> Any | None:
     """
     Map a 1-indexed breakpoint position to the corresponding index label.
 
@@ -125,10 +122,7 @@ def map_breakpoint_to_label(
     return index[idx]
 
 
-def map_breakpoints_to_labels(
-        breakpoints: Iterable[int],
-        index
-) -> list[Any]:
+def map_breakpoints_to_labels(breakpoints: Iterable[int], index) -> list[Any]:
     """
     Map 1-indexed breakpoint positions to corresponding index labels.
 

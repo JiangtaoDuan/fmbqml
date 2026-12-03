@@ -9,8 +9,8 @@ from fmbqml.utils.safe_logdet import safe_logdet
 
 
 def build_qml_cost_matrix(
-        F_hat: np.ndarray,
-        min_length: int,
+    F_hat: np.ndarray,
+    min_length: int,
 ) -> np.ndarray:
     """Build QML segment costs for zero-based half-open intervals.
 

@@ -1,7 +1,6 @@
 """Formatting helpers for user-facing estimation and test summaries."""
 
 import textwrap
-from contextlib import suppress
 from reprlib import recursive_repr
 from typing import Any
 
@@ -11,7 +10,9 @@ import pandas as pd
 from fmbqml.utils.criteria import CRITERION_NAMES
 
 
-def _format_nested_value(value: Any, indent: int, prefix_width: int, seen: set[int]) -> str:
+def _format_nested_value(
+    value: Any, indent: int, prefix_width: int, seen: set[int]
+) -> str:
     """Wrap long containers while keeping short values and strings intact."""
     text = repr(value)
     if (
@@ -34,14 +35,21 @@ def _format_nested_value(value: Any, indent: int, prefix_width: int, seen: set[i
                 )
             opening, closing = "{", "}"
         else:
-            entries = [_format_nested_value(item, child_indent, 0, seen) for item in value]
+            entries = [
+                _format_nested_value(item, child_indent, 0, seen) for item in value
+            ]
             opening, closing = ("[", "]") if isinstance(value, list) else ("(", ")")
             if isinstance(value, tuple) and len(value) == 1:
                 entries[0] += ","
         separator = ",\n" + " " * child_indent
         return (
-            opening + "\n" + " " * child_indent + separator.join(entries)
-            + "\n" + " " * indent + closing
+            opening
+            + "\n"
+            + " " * child_indent
+            + separator.join(entries)
+            + "\n"
+            + " " * indent
+            + closing
         )
     finally:
         seen.remove(id(value))
@@ -57,7 +65,9 @@ class _DisplayDict(dict):
         entries = []
         for key, value in self.items():
             prefix = f"{key!r}: "
-            entries.append(prefix + _format_nested_value(value, 4, len(prefix), {id(self)}))
+            entries.append(
+                prefix + _format_nested_value(value, 4, len(prefix), {id(self)})
+            )
         return "{\n    " + ",\n    ".join(entries) + "\n}"
 
     __str__ = __repr__
@@ -91,59 +101,6 @@ class _FactorEstimatesDict(_DisplayDict):
     __str__ = __repr__
 
 
-def _format_float(value: Any, digits: int = 4) -> str:
-    """Format a value as fixed-point text, returning ``"nan"`` for non-finite values."""
-    if value is None:
-        return "None"
-
-    try:
-        value = float(value)
-    except (TypeError, ValueError, OverflowError):
-        return str(value)
-
-    if not np.isfinite(value):
-        return "nan"
-
-    return f"{value:.{digits}f}"
-
-
-def _get_list_item(values: Any, index: int, default: Any = "") -> Any:
-    """
-    Safely get one item from a list-like object.
-    """
-    if values is None:
-        return default
-
-    with suppress(TypeError, IndexError, KeyError, AttributeError):
-        if len(values) > index:
-            value = values[index]
-            return default if value is None else value
-
-    return default
-
-
-def _get_dict_value(data: Any, keys, default: Any = "") -> Any:
-    """
-    Safely get a value from a dictionary using several possible keys.
-    """
-    if not isinstance(data, dict):
-        return default
-
-    for key in keys:
-        if key in data and data[key] is not None:
-            return data[key]
-
-    return default
-
-
-def _safe_min_text(a: Any, b: Any) -> str:
-    """Return the minimum of two integer-converted values as text."""
-    try:
-        return str(min(int(a), int(b)))
-    except (TypeError, ValueError, OverflowError):
-        return ""
-
-
 def _format_observation_label(value: Any) -> Any:
     """Format datetime-like index labels without inferring missing dates."""
     if isinstance(value, (pd.Timestamp, np.datetime64)):
@@ -169,107 +126,25 @@ def _format_observation_labels(values: Any) -> list:
             values = list(values)
         except TypeError:
             values = [values]
-    return [label for value in values
-            if (label := _format_observation_label(value)) is not None
-            and not (isinstance(label, str) and not label.strip())]
+    return [
+        label
+        for value in values
+        if (label := _format_observation_label(value)) is not None
+        and not (isinstance(label, str) and not label.strip())
+    ]
 
 
-def _format_breakpoints(x: Any) -> str:
+class DisplayText(str):
+    """Text displayed as written when evaluated in an interactive console.
+
+    Multi-line text has the same appearance when printed or evaluated on its
+    own, rather than showing escaped newline characters.
     """
-    Format breakpoint candidates in a compact readable form.
-    """
-    if x is None:
-        return "[]"
 
-    if isinstance(x, str):
-        if x.lower() == "no breakpoint":
-            return "[]"
-        return x
+    __slots__ = ()
 
-    try:
-        arr = np.asarray(x).reshape(-1)
-    except (TypeError, ValueError):
-        return str(x)
-
-    if arr.size == 0:
-        return "[]"
-
-    out = []
-
-    for v in arr:
-        with suppress(TypeError, ValueError, OverflowError):
-            if np.isfinite(v):
-                out.append(str(round(float(v))))
-
-    return "[" + ", ".join(out) + "]" if out else "[]"
-
-
-def _format_grid_text(criteria: Any) -> str:
-    """
-    Format merged search grid information when available.
-    """
-    grid = _get_dict_value(
-        criteria,
-        keys=[
-            "merged_search_grid",
-            "search_grid",
-            "grid",
-            "candidate_grid",
-        ],
-        default=None
-    )
-
-    if grid is None:
-        return ""
-
-    return f"; merged search grid={grid}."
-
-
-def _format_condition_text(
-        break_type: Any,
-        r_left: Any,
-        r_right: Any,
-        r_combined: Any,
-        criteria: Any
-) -> str:
-    """
-    Format breakpoint-type classification condition.
-    """
-    condition = _get_dict_value(
-        criteria,
-        keys=[
-            "condition",
-            "classification_condition",
-            "decision_rule",
-            "rule",
-        ],
-        default=None
-    )
-
-    if condition is not None:
-        return str(condition) + _format_grid_text(criteria)
-
-    min_text = _safe_min_text(r_left, r_right)
-
-    if str(break_type).startswith("Type 1"):
-        if min_text:
-            return (
-                f"r_{{j,j+1}} ({r_combined}) > "
-                f"min(r_j,r_{{j+1}}) ({min_text})"
-                + _format_grid_text(criteria)
-            )
-        return "Type 1 condition satisfied" + _format_grid_text(criteria)
-
-    if str(break_type).startswith("Type 2"):
-        if min_text:
-            return (
-                f"r_{{j,j+1}} ({r_combined}) <= "
-                f"min(r_j,r_{{j+1}}) ({min_text})"
-                + _format_grid_text(criteria)
-            )
-        return "Type 2 condition satisfied" + _format_grid_text(criteria)
-
-    return "No classification condition available" + _format_grid_text(criteria)
+    def __repr__(self) -> str:
+        return str.__str__(self)
 
 
 class Summary:
@@ -278,6 +153,7 @@ class Summary:
     Sections retain semantic labels and tabular data; text, HTML, and LaTeX
     representations are generated from the same stored content.
     """
+
     def __init__(self, title):
         self.title = str(title)
         self.sections = []
@@ -290,7 +166,8 @@ class Summary:
         """Add label-value fields, omitting empty breakpoint labels."""
         # Omit absent observation labels in every output format.
         rows = [
-            (name, value) for name, value in rows
+            (name, value)
+            for name, value in rows
             if not (
                 "breakpoint label" in name.lower()
                 and (
@@ -304,7 +181,9 @@ class Summary:
 
     def add_table(self, heading, headers, rows):
         """Add a table with column headers and rows."""
-        self.sections.append((heading, "table", (list(headers), [list(r) for r in rows])))
+        self.sections.append(
+            (heading, "table", (list(headers), [list(r) for r in rows]))
+        )
 
     def add_notes(self, notes):
         """Add a notes section when notes are present."""
@@ -317,14 +196,38 @@ class Summary:
         for heading, kind, content in self.sections:
             lines.extend(["", heading])
             if kind == "pairs":
+                left_width = (
+                    max((len(str(left[0])) for left, _ in content), default=0) + 2
+                )
+                right_width = (
+                    max(
+                        (
+                            len(str(right[0]))
+                            for _, right in content
+                            if right is not None
+                        ),
+                        default=0,
+                    )
+                    + 2
+                )
+                left_column_width = (
+                    max(
+                        (
+                            2 + left_width + len(_display(left[1]))
+                            for left, _ in content
+                        ),
+                        default=0,
+                    )
+                    + 2
+                )
                 for row in content:
                     left, right = row
                     ll, lv = left
-                    left_text = f"  {ll + ':':<17}{_display(lv)}"
+                    left_text = f"  {ll + ':':<{left_width}}{_display(lv)}"
                     if right is not None:
                         rl, rv = right
-                        right_text = f"{rl + ':':<20}{_display(rv)}"
-                        lines.append(f"{left_text:<39}{right_text}")
+                        right_text = f"{rl + ':':<{right_width}}{_display(rv)}"
+                        lines.append(f"{left_text:<{left_column_width}}{right_text}")
                     else:
                         lines.append(left_text)
             elif kind == "fields":
@@ -345,23 +248,35 @@ class Summary:
                     if len(prefix) + len(value_text) <= 80:
                         lines.append(prefix + value_text)
                     else:
-                        lines.extend(textwrap.fill(
-                            value_text,
-                            width=80,
-                            initial_indent=prefix,
-                            subsequent_indent=" " * len(prefix),
-                            break_long_words=False,
-                            break_on_hyphens=False,
-                        ).splitlines() or [prefix + value_text])
+                        lines.extend(
+                            textwrap.fill(
+                                value_text,
+                                width=80,
+                                initial_indent=prefix,
+                                subsequent_indent=" " * len(prefix),
+                                break_long_words=False,
+                                break_on_hyphens=False,
+                            ).splitlines()
+                            or [prefix + value_text]
+                        )
             elif kind == "table":
                 headers, rows = content
                 str_rows = [[_display(value) for value in r] for r in rows]
-                widths = [max(len(str(h)), *(len(r[i]) for r in str_rows))
-                          if str_rows else len(str(h)) for i, h in enumerate(headers)]
+                widths = [
+                    max(len(str(h)), *(len(r[i]) for r in str_rows))
+                    if str_rows
+                    else len(str(h))
+                    for i, h in enumerate(headers)
+                ]
+
                 def fmt(r, column_widths=widths):
-                    return "  " + "  ".join(
-                        str(x).ljust(w) for x, w in zip(r, column_widths)
-                    ).rstrip()
+                    return (
+                        "  "
+                        + "  ".join(
+                            str(x).ljust(w) for x, w in zip(r, column_widths)
+                        ).rstrip()
+                    )
+
                 header_text = fmt(headers)
                 row_texts = [fmt(row) for row in str_rows]
                 line_width = max(len(line) for line in [header_text, *row_texts])
@@ -375,6 +290,7 @@ class Summary:
     def as_html(self):
         """Render the summary as HTML."""
         from html import escape
+
         h = escape
         parts = [f"<h3>{h(self.title)}</h3>"]
         for heading, kind, content in self.sections:
@@ -388,7 +304,8 @@ class Summary:
                 )
                 for row in rows:
                     parts.append(
-                        "<tr>" + "".join(f"<td>{h(_display(x))}</td>" for x in row)
+                        "<tr>"
+                        + "".join(f"<td>{h(_display(x))}</td>" for x in row)
                         + "</tr>"
                     )
                 parts.append("</tbody></table>")
@@ -397,7 +314,9 @@ class Summary:
             else:
                 parts.append("<table>")
                 for row in content:
-                    fields = [row] if kind == "fields" else [x for x in row if x is not None]
+                    fields = (
+                        [row] if kind == "fields" else [x for x in row if x is not None]
+                    )
                     parts.append(
                         "<tr>"
                         + "".join(
@@ -411,13 +330,27 @@ class Summary:
 
     def as_latex(self):
         """Render the summary as LaTeX."""
+
         def esc(x):
-            mapping = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%",
-                       "_": r"\_", "#": r"\#", "$": r"\$",
-                       "{": r"\{", "}": r"\}", "^": r"\textasciicircum{}",
-                       "~": r"\textasciitilde{}"}
+            mapping = {
+                "\\": r"\textbackslash{}",
+                "&": r"\&",
+                "%": r"\%",
+                "_": r"\_",
+                "#": r"\#",
+                "$": r"\$",
+                "{": r"\{",
+                "}": r"\}",
+                "^": r"\textasciicircum{}",
+                "~": r"\textasciitilde{}",
+            }
             return "".join(mapping.get(ch, ch) for ch in str(x))
-        lines = [r"\begin{center}", r"\textbf{" + esc(self.title) + "}", r"\end{center}"]
+
+        lines = [
+            r"\begin{center}",
+            r"\textbf{" + esc(self.title) + "}",
+            r"\end{center}",
+        ]
         for heading, kind, content in self.sections:
             lines.append(r"\paragraph{" + esc(heading) + "}")
             if kind == "table":
@@ -434,7 +367,8 @@ class Summary:
                 lines.extend(esc(x) + r"\\" for x in content)
             else:
                 lines.append(
-                    r"\begin{tabular}{ll}" if kind == "fields"
+                    r"\begin{tabular}{ll}"
+                    if kind == "fields"
                     else r"\begin{tabular}{llll}"
                 )
                 for row in content:
@@ -444,10 +378,20 @@ class Summary:
                         if field is None:
                             cells.extend(["", ""])
                         else:
-                            cells.extend([esc(str(field[0]) + ":"), esc(_display(field[1]))])
+                            cells.extend(
+                                [esc(str(field[0]) + ":"), esc(_display(field[1]))]
+                            )
                     lines.append(" & ".join(cells) + " " + "\\" * 2)
                 lines.append(r"\end{tabular}")
         return "\n".join(lines)
+
+    def _repr_html_(self):
+        """Return the HTML representation for notebook frontends."""
+        return self.as_html()
+
+    def _repr_latex_(self):
+        """Return the LaTeX representation for notebook frontends."""
+        return self.as_latex()
 
     def __str__(self):
         return self.as_text()
@@ -481,13 +425,18 @@ def _rank_triplets(data, n):
     out = []
     for i in range(n):
         record = records[i] if i < len(records) and isinstance(records[i], dict) else {}
-        norm = {str(k).lower().replace(" ", "").replace("-", "_"): v for k, v in record.items()}
+        norm = {
+            str(k).lower().replace(" ", "").replace("-", "_"): v
+            for k, v in record.items()
+        }
+
         def pick(*keys, normalized=norm):
             for key in keys:
                 v = normalized.get(key)
                 if v is not None:
                     return v
             return None
+
         r0 = pick("r_j", "rj")
         r1 = pick("r_j+1", "r_j1", "r_j_plus_1", "rj1")
         rc = pick("r_j,j+1", "r_j_j+1", "r_jj1", "r_j_j1", "r_joint", "combined_rank")
@@ -500,7 +449,9 @@ def _rank_triplets(data, n):
         if n == 1:
             r0 = r0 if r0 is not None else data.get("r_j", data.get("rj"))
             r1 = r1 if r1 is not None else data.get("r_j+1", data.get("r_j1"))
-            rc = rc if rc is not None else data.get("r_j,j+1", data.get("combined_rank"))
+            rc = (
+                rc if rc is not None else data.get("r_j,j+1", data.get("combined_rank"))
+            )
         out.append((r0, r1, rc))
     return out
 
@@ -543,7 +494,13 @@ def _class_table(summary, data, locations, multiple=False):
     ranks = _rank_triplets(data, len(locations))
     if not any(t is not None for t in types):
         return
-    headers = (["Break"] if multiple else []) + ["Location", "Type", "r_j", "r_{j+1}", "r_{j,j+1}"]
+    headers = (["Break"] if multiple else []) + [
+        "Location",
+        "Type",
+        "r_j",
+        "r_{j+1}",
+        "r_{j,j+1}",
+    ]
     rows = []
     for i, loc in enumerate(locations):
         rank = ["N/A" if x is None else x for x in ranks[i]]
@@ -557,10 +514,12 @@ def _add_summary_notes(summary, n_sim=None):
         "Estimated factors: Number of pseudo-factors selected for the full sample."
     ]
     if any(heading == "Break Classification" for heading, _, _ in summary.sections):
-        notes.extend([
-            "r_j, r_{j+1}: Effective numbers of factors in adjacent regimes.",
-            "r_{j,j+1}: Number of pseudo-factors in the combined adjacent regimes.",
-        ])
+        notes.extend(
+            [
+                "r_j, r_{j+1}: Effective numbers of factors in adjacent regimes.",
+                "r_{j,j+1}: Number of pseudo-factors in the combined adjacent regimes.",
+            ]
+        )
     if n_sim is not None:
         notes.append(f"Critical value computed using {n_sim} Monte Carlo replications.")
     summary.add_notes(notes)
@@ -569,56 +528,83 @@ def _add_summary_notes(summary, n_sim=None):
 def format_single_break_result_summary(result: dict[str, Any]) -> Summary:
     """Build a compact, structured single-break report from stored results."""
     test = result.get("test_type") == "lr_test"
-    report = Summary("SingleBreakQML LR Test Results" if test
-                     else "SingleBreakQML Estimation Results")
+    report = Summary(
+        "SingleBreakQML LR Test Results"
+        if test
+        else "SingleBreakQML Estimation Results"
+    )
     trim = result.get("trim_ratio")
-    report.add_pairs("Model Information", [
-        (("Sample size", f"T = {result.get('T')}, N = {result.get('N')}"),
-         ("Factor criterion", _criterion(result))),
-        (("Max factors", result.get("max_factors")),
-         ("Trimming ratio", f"{float(trim):.4f}" if trim is not None else "N/A")),
-        (("Search range", result.get("search_range")),
-         ("Estimated factors", result.get("estimated_factors"))),
-    ])
+    report.add_pairs(
+        "Model Information",
+        [
+            (
+                ("Sample size", f"T = {result.get('T')}, N = {result.get('N')}"),
+                ("Factor criterion", _criterion(result)),
+            ),
+            (
+                ("Max factors", result.get("max_factors")),
+                ("Trimming ratio", f"{float(trim):.4f}" if trim is not None else "N/A"),
+            ),
+            (
+                ("Search range", result.get("search_range")),
+                ("Estimated factors", result.get("estimated_factors")),
+            ),
+        ],
+    )
     if test:
         reject = result.get("reject_null")
         candidate_breakpoint = result.get("candidate_breakpoint")
         if candidate_breakpoint is None and reject is not None and bool(reject):
             candidate_breakpoint = result.get("breakpoint")
         accepted_breakpoint = (
-            result.get("breakpoint")
-            if reject is not None and bool(reject)
-            else None
+            result.get("breakpoint") if reject is not None and bool(reject) else None
         )
         breakpoint_fields = [
-            ("Candidate breakpoint under H1",
-             candidate_breakpoint if candidate_breakpoint is not None else "None"),
+            (
+                "Candidate breakpoint under H1",
+                candidate_breakpoint if candidate_breakpoint is not None else "None",
+            ),
         ]
         candidate_label = (
             _format_observation_label(result.get("candidate_break_label"))
-            if candidate_breakpoint is not None else None
+            if candidate_breakpoint is not None
+            else None
         )
         if candidate_label is not None:
             breakpoint_fields.append(("Candidate breakpoint label", candidate_label))
-        breakpoint_fields.append((
-            "Accepted breakpoint",
-            accepted_breakpoint if accepted_breakpoint is not None else "None",
-        ))
+        breakpoint_fields.append(
+            (
+                "Accepted breakpoint",
+                accepted_breakpoint if accepted_breakpoint is not None else "None",
+            )
+        )
         accepted_label = (
             _format_observation_label(result.get("break_label"))
-            if accepted_breakpoint is not None else None
+            if accepted_breakpoint is not None
+            else None
         )
         if accepted_label is not None:
             breakpoint_fields.append(("Accepted breakpoint label", accepted_label))
-        decision = ("Not available" if reject is None else
-                    "Reject H0" if bool(reject) else "Do not reject H0")
-        report.add_fields("Hypothesis Test", [
-            ("Null hypothesis", "No structural break"),
-            ("LR statistic", _num(result.get("test_statistic"))),
-            (f"Critical value ({_percent(result.get('significance_level'))})",
-             _num(result.get("critical_value"))),
-            ("Decision", decision),
-        ])
+        decision = (
+            "Not available"
+            if reject is None
+            else "Reject H0"
+            if bool(reject)
+            else "Do not reject H0"
+        )
+        report.add_fields(
+            "Hypothesis Test",
+            [
+                ("Null hypothesis", "No structural break"),
+                ("Alternative hypothesis", "One structural break"),
+                ("LR statistic", _num(result.get("test_statistic"))),
+                (
+                    f"Critical value ({_percent(result.get('significance_level'))})",
+                    _num(result.get("critical_value")),
+                ),
+                ("Decision", decision),
+            ],
+        )
         report.add_fields("Breakpoint Estimation", breakpoint_fields)
     else:
         breakpoint_fields = [
@@ -644,19 +630,34 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
     test_type = str(result.get("test_type", "")).lower()
     if "joint_sup_lr_profile" in test_type:
         raise ValueError("A joint LR profile is not a hypothesis-test result.")
-    is_lr = ("joint_sup_lr" in test_type or result.get("test_statistic") is not None
-             or result.get("critical_value") is not None)
-    report = Summary("MultiBreakQML Joint LR Test Results" if is_lr
-                     else "MultiBreakQML Joint Estimation Results")
+    is_lr = (
+        "joint_sup_lr" in test_type
+        or result.get("test_statistic") is not None
+        or result.get("critical_value") is not None
+    )
+    report = Summary(
+        "MultiBreakQML Joint LR Test Results"
+        if is_lr
+        else "MultiBreakQML Joint Estimation Results"
+    )
     trim = result.get("trim_ratio")
-    report.add_pairs("Model Information", [
-        (("Sample size", f"T = {result.get('T')}, N = {result.get('N')}"),
-         ("Factor criterion", _criterion(result))),
-        (("Max factors", result.get("max_factors")),
-         ("Maximum breaks", result.get("max_break"))),
-        (("Trimming ratio", f"{float(trim):.4f}" if trim is not None else "N/A"),
-         ("Estimated factors", result.get("estimated_factors"))),
-    ])
+    report.add_pairs(
+        "Model Information",
+        [
+            (
+                ("Sample size", f"T = {result.get('T')}, N = {result.get('N')}"),
+                ("Factor criterion", _criterion(result)),
+            ),
+            (
+                ("Max factors", result.get("max_factors")),
+                ("Trimming ratio", f"{float(trim):.4f}" if trim is not None else "N/A"),
+            ),
+            (
+                ("Max breaks", result.get("max_break")),
+                ("Estimated factors", result.get("estimated_factors")),
+            ),
+        ],
+    )
 
     def _as_list(value: Any) -> list:
         if value is None:
@@ -681,44 +682,56 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
             n_breaks = len(candidate_locations)
         alpha = result.get("significance_level", result.get("alpha"))
         reject = result.get("reject_null")
-        decision = ("Not available" if reject is None else
-                    "Reject H0" if bool(reject) else "Do not reject H0")
-        alternative_hypothesis = (
-            f"Exactly {n_breaks} structural "
-            f"{'break' if n_breaks == 1 else 'breaks'}"
+        decision = (
+            "Not available"
+            if reject is None
+            else "Reject H0"
+            if bool(reject)
+            else "Do not reject H0"
         )
-        report.add_fields("Hypothesis Test", [
-            ("Null hypothesis", "No structural break"),
-            ("Alternative hypothesis", alternative_hypothesis),
-            ("LR statistic", _num(result.get("test_statistic"))),
-            (f"Critical value ({_percent(alpha)})", _num(result.get("critical_value"))),
-            ("Decision", decision),
-        ])
+        alternative_hypothesis = (
+            f"Exactly {n_breaks} structural {'break' if n_breaks == 1 else 'breaks'}"
+        )
+        report.add_fields(
+            "Hypothesis Test",
+            [
+                ("Null hypothesis", "No structural break"),
+                ("Alternative hypothesis", alternative_hypothesis),
+                ("LR statistic", _num(result.get("test_statistic"))),
+                (
+                    f"Critical value ({_percent(alpha)})",
+                    _num(result.get("critical_value")),
+                ),
+                ("Decision", decision),
+            ],
+        )
         # Candidate is the H1-optimal partition. Accepted is populated only
         # when the joint LR test rejects the null hypothesis.
         accepted_for_report = (
-            accepted_locations
-            if reject is not None and bool(reject)
-            else []
+            accepted_locations if reject is not None and bool(reject) else []
         )
         candidate_labels = _format_observation_labels(
             _as_list(result.get("candidate_break_labels"))
         )
-        accepted_labels_for_report = (
-            accepted_labels if accepted_for_report else None
-        )
+        accepted_labels_for_report = accepted_labels if accepted_for_report else None
         breakpoint_fields = [
-            ("Candidate breakpoints under H1",
-             candidate_locations if candidate_locations else "None"),
+            (
+                "Candidate breakpoints under H1",
+                candidate_locations if candidate_locations else "None",
+            ),
         ]
         if candidate_labels and candidate_locations:
             breakpoint_fields.append(("Candidate breakpoint labels", candidate_labels))
-        breakpoint_fields.append((
-            "Accepted breakpoints",
-            accepted_for_report if accepted_for_report else "None",
-        ))
+        breakpoint_fields.append(
+            (
+                "Accepted breakpoints",
+                accepted_for_report if accepted_for_report else "None",
+            )
+        )
         if accepted_labels_for_report:
-            breakpoint_fields.append(("Accepted breakpoint labels", accepted_labels_for_report))
+            breakpoint_fields.append(
+                ("Accepted breakpoint labels", accepted_labels_for_report)
+            )
         report.add_fields("Breakpoint Estimation", breakpoint_fields)
         if accepted_for_report:
             _class_table(report, result, accepted_for_report, multiple=True)
@@ -726,11 +739,16 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
     else:
         if n_breaks is None:
             n_breaks = len(accepted_locations)
-        report.add_fields("Breakpoint Estimation", [
+        breakpoint_fields = [
             ("Number of breaks", n_breaks),
-            ("Estimated breakpoints", accepted_locations if accepted_locations else "None"),
-            ("Breakpoint labels", accepted_labels if accepted_labels else "None"),
-        ])
+            (
+                "Estimated breakpoints",
+                accepted_locations if accepted_locations else "None",
+            ),
+        ]
+        if accepted_labels:
+            breakpoint_fields.append(("Breakpoint labels", accepted_labels))
+        report.add_fields("Breakpoint Estimation", breakpoint_fields)
         _class_table(report, result, accepted_locations, multiple=True)
     _add_summary_notes(report, n_sim)
     return report

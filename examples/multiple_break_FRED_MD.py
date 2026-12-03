@@ -30,6 +30,7 @@ print("\n" + "=" * 72)
 print("FRED-MD empirical application with fmbqml")
 print("=" * 72)
 
+
 def find_replication_root():
     """Locate bundled data and preprocessing modules without changing the data."""
     candidates = []
@@ -37,14 +38,22 @@ def find_replication_root():
     if override:
         override_path = Path(override).expanduser()
         candidates.extend([override_path, override_path / "examples"])
-    candidates.extend([Path(__file__).resolve().parent, *Path(__file__).resolve().parents])
+    candidates.extend(
+        [Path(__file__).resolve().parent, *Path(__file__).resolve().parents]
+    )
     candidates.extend([Path.cwd(), *Path.cwd().parents])
     for root in candidates:
         fred_dir = root / "fred_md"
         required = [fred_dir / "data" / "FRED_MD_2025_11.csv"]
-        required.extend(fred_dir / name for name in (
-            "__init__.py", "factors_em.py", "remove_outliers.py", "prepare_missing.py"
-        ))
+        required.extend(
+            fred_dir / name
+            for name in (
+                "__init__.py",
+                "factors_em.py",
+                "remove_outliers.py",
+                "prepare_missing.py",
+            )
+        )
         if all(path.is_file() for path in required):
             return root.resolve()
     raise FileNotFoundError(
@@ -52,6 +61,7 @@ def find_replication_root():
         "Ensure examples/fred_md/ is present, or set FMBQML_REPLICATION_ROOT "
         "to the directory containing fred_md/ or to the project root."
     )
+
 
 PROJECT_ROOT = find_replication_root()
 if str(PROJECT_ROOT) not in sys.path:
@@ -76,14 +86,10 @@ if not fred_file.exists():
 fred_df = pd.read_csv(fred_file)
 
 # Extract the transformation codes and raw observations.
-transform_codes = (
-    fred_df.iloc[0, 1:].astype(float).astype(int).to_numpy()
-)
+transform_codes = fred_df.iloc[0, 1:].astype(float).astype(int).to_numpy()
 
 raw_data = (
-    fred_df.iloc[1:, 1:]
-    .apply(pd.to_numeric, errors="coerce")
-    .to_numpy(dtype=float)
+    fred_df.iloc[1:, 1:].apply(pd.to_numeric, errors="coerce").to_numpy(dtype=float)
 )
 
 # Construct the monthly calendar range based on the final date in the dataset.
@@ -173,7 +179,9 @@ print("\n[3/5] Displaying the baseline information-criterion path...")
 print(result.format_ic_path_table())
 
 # 5.5. Sensitivity to the maximum candidate number of breaks
-print("\n[4/5] Running sensitivity analysis for the maximum candidate number of breaks...")
+print(
+    "\n[4/5] Running sensitivity analysis for the maximum candidate number of breaks..."
+)
 
 sensitivity_grid = (4, 5, 6, 7)
 sensitivity_rows = []
@@ -199,12 +207,14 @@ for candidate_max_break in sensitivity_grid:
         if classify_for_appendix:
             extended_fred_result = candidate_result
 
-    sensitivity_rows.append({
-        "max_break": candidate_max_break,
-        "Selected number of breaks": candidate_result.n_breaks,
-        "Estimated breakpoints": candidate_result.breakpoints,
-        "Estimated break dates": candidate_result.break_labels,
-    })
+    sensitivity_rows.append(
+        {
+            "max_break": candidate_max_break,
+            "Selected number of breaks": candidate_result.n_breaks,
+            "Estimated breakpoints": candidate_result.breakpoints,
+            "Estimated break dates": candidate_result.break_labels,
+        }
+    )
 
 sensitivity_table = pd.DataFrame(sensitivity_rows)
 print("\nSensitivity to the maximum candidate number of breaks:")
@@ -246,19 +256,16 @@ print("  Break dates:", appendix_labels if appendix_labels else "None")
 if appendix_breakpoints:
     classification_rows = []
     for index, breakpoint in enumerate(appendix_breakpoints):
-        classification_rows.append({
-            "Breakpoint": int(breakpoint),
-            "Date": (
-                appendix_labels[index]
-                if index < len(appendix_labels) else ""
-            ),
-            "Type": (
-                appendix_types[index]
-                if index < len(appendix_types) else ""
-            ),
-        })
+        classification_rows.append(
+            {
+                "Breakpoint": int(breakpoint),
+                "Date": (
+                    appendix_labels[index] if index < len(appendix_labels) else ""
+                ),
+                "Type": (appendix_types[index] if index < len(appendix_types) else ""),
+            }
+        )
     print("\nBreak-type classification under the extended candidate range:")
     print(pd.DataFrame(classification_rows).to_string(index=False))
 else:
     print("\nNo breakpoints were selected under the extended candidate range.")
-

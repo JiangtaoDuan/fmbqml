@@ -80,7 +80,8 @@ def fake_classification_fields(T: int = 80):
 
 
 def make_fake_classify_breakpoint_result(
-    expected_breakpoints=None, expected_trim_ratio=None,
+    expected_breakpoints=None,
+    expected_trim_ratio=None,
     expected_min_regime_length=None,
     expected_factor_criterion=None,
     T: int = 80,
@@ -89,6 +90,7 @@ def make_fake_classify_breakpoint_result(
     Return a fake classify_breakpoint_result() function matching the current
     MultiBreakQML implementation.
     """
+
     def fake_classify_breakpoint_result(
         X,
         breakpoints,

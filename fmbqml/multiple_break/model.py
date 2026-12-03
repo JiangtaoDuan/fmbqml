@@ -35,8 +35,8 @@ class MultiBreakQML:
     via global QML optimization and supports breakpoint-type classification
     through ``classify_joint_breaks()``.
     """
+
     # Data and dimensions are protected; configuration changes use validated setters.
-    _PROTECTED_SETTINGS = ('T', 'N', 'max_break', 'max_factors', 'factor_criterion', 'trim_ratio')
 
     _CONFIG_SETTINGS = ("max_break", "max_factors", "factor_criterion", "trim_ratio")
 
@@ -85,18 +85,20 @@ class MultiBreakQML:
         """Store a private, independent, non-writeable panel array."""
         values = np.ascontiguousarray(array, dtype=float)
         # Immutable bytes backing prevents re-enabling WRITEABLE through _X.
-        frozen = np.frombuffer(values.tobytes(), dtype=values.dtype).reshape(values.shape)
+        frozen = np.frombuffer(values.tobytes(), dtype=values.dtype).reshape(
+            values.shape
+        )
         object.__setattr__(self, "_X", frozen)
 
     CRITERION_NAMES = U.CRITERION_NAMES
 
     def __init__(
-            self,
-            X: np.ndarray | pd.DataFrame,
-            max_break: int = 5,
-            max_factors: int = 10,
-            factor_criterion: int | str = "IC1",
-            trim_ratio: float = 0.1,
+        self,
+        X: np.ndarray | pd.DataFrame,
+        max_break: int = 5,
+        max_factors: int = 10,
+        factor_criterion: int | str = "IC1",
+        trim_ratio: float = 0.1,
     ) -> None:
         """
         Initialize a MultiBreakQML object for joint estimation
@@ -137,7 +139,10 @@ class MultiBreakQML:
         self._reset_state()
         _logger.debug(
             "Initialized MultiBreakQML (T=%d, N=%d, max_break=%d, trim_ratio=%s).",
-            self.T, self.N, self.max_break, self.trim_ratio,
+            self.T,
+            self.N,
+            self.max_break,
+            self.trim_ratio,
         )
 
     def __repr__(self) -> str:
@@ -170,12 +175,12 @@ class MultiBreakQML:
         self._VNT: np.ndarray | None = None
 
     def _classify_breakpoints(
-            self,
-            breakpoints: list[int],
-            result_dict: dict[str, Any],
-            trim_ratio: float | None = None,
-            min_regime_length: int | None = None,
-            verbose: bool = False
+        self,
+        breakpoints: list[int],
+        result_dict: dict[str, Any],
+        trim_ratio: float | None = None,
+        min_regime_length: int | None = None,
+        verbose: bool = False,
     ) -> dict[str, Any]:
         """
         Shared breakpoint classification logic for joint-estimation results.
@@ -197,10 +202,7 @@ class MultiBreakQML:
 
         return updated_result.copy()
 
-    def classify_joint_breaks(
-            self,
-            verbose: bool = False
-    ) -> MultiBreakResults:
+    def classify_joint_breaks(self, verbose: bool = False) -> MultiBreakResults:
         """Classify breakpoints from the latest joint estimation.
 
         Parameters
@@ -234,21 +236,20 @@ class MultiBreakQML:
             result_dict=self._joint_results,
             trim_ratio=self.trim_ratio,
             min_regime_length=None,
-            verbose=verbose
+            verbose=verbose,
         )
 
         self._joint_results = updated_result
         return MultiBreakResults(deepcopy(self._joint_results))
 
-
     def joint_sup_lr_test(
-            self,
-            n_breaks: int,
-            alpha: float = 0.01,
-            n_sim: int = 2000,
-            random_state: int | None = None,
-            classify: bool = True,
-            n_jobs: int = -1
+        self,
+        n_breaks: int,
+        alpha: float = 0.01,
+        n_sim: int = 2000,
+        random_state: int | None = None,
+        classify: bool = True,
+        n_jobs: int = -1,
     ) -> MultiBreakResults:
         """Test no structural change against exactly ``n_breaks`` changes.
 
@@ -296,7 +297,10 @@ class MultiBreakQML:
         start_time = perf_counter()
         _logger.info(
             "Starting joint sup-LR test (T=%d, N=%d, n_breaks=%s, alpha=%s).",
-            self.T, self.N, n_breaks, alpha,
+            self.T,
+            self.N,
+            n_breaks,
+            alpha,
         )
 
         # Validate every public argument before factor estimation or any
@@ -323,27 +327,32 @@ class MultiBreakQML:
             random_state=random_state,
             n_jobs=n_jobs,
         )
-        result.update({
-            "estimated_factors": factors["estimated_factors"],
-            "factor_criterion": self.factor_criterion,
-            "max_break": self.max_break,
-            "max_factors": self.max_factors,
-            "T": self.T,
-            "N": self.N,
-            "classify": bool(classify),
-            "monte_carlo_replications": n_sim,
-        })
+        result.update(
+            {
+                "_display_break_labels": U.has_meaningful_row_labels(self._index),
+                "estimated_factors": factors["estimated_factors"],
+                "factor_criterion": self.factor_criterion,
+                "max_break": self.max_break,
+                "max_factors": self.max_factors,
+                "T": self.T,
+                "N": self.N,
+                "classify": bool(classify),
+                "monte_carlo_replications": n_sim,
+            }
+        )
         # Preserve the partition selected under H1 separately from the
         # breakpoints accepted after the joint sup-LR test.
         raw_candidate_breakpoints = result.get("breakpoints", [])
         if raw_candidate_breakpoints is None:
             raw_candidate_breakpoints = []
         else:
-            raw_candidate_breakpoints = np.asarray(
-                raw_candidate_breakpoints, dtype=object
-            ).reshape(-1).tolist()
-            if (len(raw_candidate_breakpoints) == 1
-                    and str(raw_candidate_breakpoints[0]).lower() == "no breakpoint"):
+            raw_candidate_breakpoints = (
+                np.asarray(raw_candidate_breakpoints, dtype=object).reshape(-1).tolist()
+            )
+            if (
+                len(raw_candidate_breakpoints) == 1
+                and str(raw_candidate_breakpoints[0]).lower() == "no breakpoint"
+            ):
                 raw_candidate_breakpoints = []
         candidate_breakpoints = [int(value) for value in raw_candidate_breakpoints]
         candidate_break_labels = U.map_breakpoints_to_labels(
@@ -378,14 +387,10 @@ class MultiBreakQML:
             result["runtime_seconds"],
         )
 
-        return MultiBreakResults(
-            deepcopy(self._joint_test_results)
-        )
+        return MultiBreakResults(deepcopy(self._joint_test_results))
 
     def estimate_breaks_jointly(
-            self,
-            min_break: int = 0,
-            classify: bool = True
+        self, min_break: int = 0, classify: bool = True
     ) -> MultiBreakResults:
         """
         Jointly estimate structural breakpoints via global QML optimization.
@@ -415,7 +420,10 @@ class MultiBreakQML:
         start_time = perf_counter()
         _logger.info(
             "Starting joint multiple-break estimation (T=%d, N=%d, max_break=%d, min_break=%s).",
-            self.T, self.N, self.max_break, min_break,
+            self.T,
+            self.N,
+            self.max_break,
+            min_break,
         )
 
         min_break = U.validate_nonnegative_integer(min_break, "min_break")
@@ -487,24 +495,25 @@ class MultiBreakQML:
                 estimated_factors = ic_path[0].get("n_factors")
 
         joint_results = {
-            'test_type': 'mqml_joint',
-            'breakpoints': breakpoints,
-            'n_breaks': break_number,
-            'max_break': self.max_break,
-            'min_break': min_break,
-            'factor_criterion': self.factor_criterion,
-            'max_factors': self.max_factors,
-            'estimated_factors': estimated_factors,
-            'trim_ratio': self.trim_ratio,
-            'min_segment_length': min_segment_length,
-            'T': self.T,
-            'N': self.N,
-            'ic_path': ic_path,
-            'classify': bool(classify),
+            "test_type": "mqml_joint",
+            "_display_break_labels": U.has_meaningful_row_labels(self._index),
+            "breakpoints": breakpoints,
+            "n_breaks": break_number,
+            "max_break": self.max_break,
+            "min_break": min_break,
+            "factor_criterion": self.factor_criterion,
+            "max_factors": self.max_factors,
+            "estimated_factors": estimated_factors,
+            "trim_ratio": self.trim_ratio,
+            "min_segment_length": min_segment_length,
+            "T": self.T,
+            "N": self.N,
+            "ic_path": ic_path,
+            "classify": bool(classify),
         }
 
         if break_labels:
-            joint_results['break_labels'] = break_labels
+            joint_results["break_labels"] = break_labels
 
         if classify and len(breakpoints) > 0:
             # Classify the in-progress result without requiring joint_estimated=True.
@@ -572,7 +581,12 @@ class MultiBreakQML:
         returned dictionary gives the complete independent arrays.
         """
         recalculate = U.validate_boolean(recalculate, "recalculate")
-        if recalculate or self._F_hat is None or self._L_hat is None or self._VNT is None:
+        if (
+            recalculate
+            or self._F_hat is None
+            or self._L_hat is None
+            or self._VNT is None
+        ):
             nb_factors_result = bai_ng_factor_count(self.X, self.max_factors)
             # Keep the existing factor cache intact unless the complete
             # factor-count and factor-estimation sequence succeeds.
@@ -591,18 +605,17 @@ class MultiBreakQML:
             self._L_hat = L_hat
             self._VNT = VNT
 
-        return _FactorEstimatesDict({
-            "F_hat": self._F_hat.copy() if self._F_hat is not None else None,
-            "L_hat": self._L_hat.copy() if self._L_hat is not None else None,
-            "VNT": self._VNT.copy() if self._VNT is not None else None,
-            "estimated_factors": self._r_hat,
-            "factor_criterion": self.factor_criterion,
-        })
+        return _FactorEstimatesDict(
+            {
+                "F_hat": self._F_hat.copy() if self._F_hat is not None else None,
+                "L_hat": self._L_hat.copy() if self._L_hat is not None else None,
+                "VNT": self._VNT.copy() if self._VNT is not None else None,
+                "estimated_factors": self._r_hat,
+                "factor_criterion": self.factor_criterion,
+            }
+        )
 
-    def set_data(
-            self,
-            new_X: np.ndarray | pd.DataFrame
-    ) -> "MultiBreakQML":
+    def set_data(self, new_X: np.ndarray | pd.DataFrame) -> "MultiBreakQML":
         """Replace the panel data and clear all cached results.
 
         Previously returned result objects remain independent snapshots.
@@ -641,7 +654,8 @@ class MultiBreakQML:
         self._reset_state()
         _logger.info(
             "Updated multiple-break input data (T=%d, N=%d); cleared cached state.",
-            self.T, self.N,
+            self.T,
+            self.N,
         )
 
         return self
@@ -652,19 +666,21 @@ class MultiBreakQML:
         These are configuration settings, not fitted QML or LR results.
         ``factor_criterion`` is returned in its internally normalized form.
         """
-        return _DisplayDict({
-            "max_break": self.max_break,
-            "trim_ratio": self.trim_ratio,
-            "max_factors": self.max_factors,
-            "factor_criterion": self.factor_criterion,
-        })
+        return _DisplayDict(
+            {
+                "max_break": self.max_break,
+                "trim_ratio": self.trim_ratio,
+                "max_factors": self.max_factors,
+                "factor_criterion": self.factor_criterion,
+            }
+        )
 
     def set_parameters(
-            self,
-            trim_ratio: float | None = None,
-            max_factors: int | None = None,
-            factor_criterion: int | str | None = None,
-            max_break: int | None = None,
+        self,
+        trim_ratio: float | None = None,
+        max_factors: int | None = None,
+        factor_criterion: int | str | None = None,
+        max_break: int | None = None,
     ) -> "MultiBreakQML":
         """Update model settings and clear all cached results.
 
@@ -716,9 +732,7 @@ class MultiBreakQML:
         )
 
         new_trim_ratio = (
-            self.trim_ratio
-            if trim_ratio is None
-            else U.validate_trim_ratio(trim_ratio)
+            self.trim_ratio if trim_ratio is None else U.validate_trim_ratio(trim_ratio)
         )
 
         object.__setattr__(self, "max_break", new_max_break)
@@ -730,7 +744,10 @@ class MultiBreakQML:
         _logger.info(
             "Updated multiple-break model parameters (max_break=%d, "
             "max_factors=%d, factor_criterion=%s, trim_ratio=%s); cleared cached state.",
-            self.max_break, self.max_factors, self.factor_criterion, self.trim_ratio,
+            self.max_break,
+            self.max_factors,
+            self.factor_criterion,
+            self.trim_ratio,
         )
 
         return self

@@ -1,9 +1,9 @@
-"""Factor-estimation helpers used by likelihood-ratio procedures."""
+"""Factor-normalized panel factor estimation."""
 
 import numpy as np
 
 
-def estimate_panel_factors_lr(X, r):
+def estimate_panel_factor_norm(X, r):
     """
     Estimate factor-normalized panel factors using singular value decomposition.
 

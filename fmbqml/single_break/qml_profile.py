@@ -1,4 +1,3 @@
-
 """QML objective-profile computation for a single breakpoint."""
 
 import numpy as np
@@ -27,11 +26,7 @@ def _segment_logdet(second_moment: np.ndarray) -> float:
 
 
 def compute_single_break_qml_profile(
-        F_hat: np.ndarray,
-        T: int,
-        t_min: int,
-        t_max: int,
-        n_factors: int
+    F_hat: np.ndarray, T: int, t_min: int, t_max: int, n_factors: int
 ) -> np.ndarray:
     """Compute the single-break QML objective profile.
 
@@ -75,9 +70,7 @@ def compute_single_break_qml_profile(
         raise ValueError("F_hat must have T rows.")
 
     if F_hat.shape[1] != n_factors:
-        raise ValueError(
-            "n_factors must match the number of columns in F_hat."
-        )
+        raise ValueError("n_factors must match the number of columns in F_hat.")
 
     if (
         isinstance(t_min, (bool, np.bool_))
@@ -88,39 +81,25 @@ def compute_single_break_qml_profile(
         raise TypeError("t_min and t_max must be integers.")
 
     if t_min < 1 or t_max >= T or t_min > t_max:
-        raise ValueError(
-            f"Invalid candidate range [{t_min}, {t_max}] for T={T}."
-        )
+        raise ValueError(f"Invalid candidate range [{t_min}, {t_max}] for T={T}.")
 
-    qml_profile = np.full(
-        t_max - t_min + 1,
-        np.inf,
-        dtype=float
-    )
+    qml_profile = np.full(t_max - t_min + 1, np.inf, dtype=float)
 
     for index, k in enumerate(range(t_min, t_max + 1)):
-
         # A segment shorter than the factor dimension
         # cannot produce a full-rank second-moment matrix.
         if k < n_factors or (T - k) < n_factors:
             continue
 
-        sigma_left = (
-            F_hat[:k, :].T @ F_hat[:k, :]
-        ) / k
+        sigma_left = (F_hat[:k, :].T @ F_hat[:k, :]) / k
 
-        sigma_right = (
-            F_hat[k:, :].T @ F_hat[k:, :]
-        ) / (T - k)
+        sigma_right = (F_hat[k:, :].T @ F_hat[k:, :]) / (T - k)
 
         logdet_left = _segment_logdet(sigma_left)
         logdet_right = _segment_logdet(sigma_right)
 
         if np.isfinite(logdet_left) and np.isfinite(logdet_right):
-            qml_profile[index] = (
-                k * logdet_left
-                + (T - k) * logdet_right
-            )
+            qml_profile[index] = k * logdet_left + (T - k) * logdet_right
 
     if not np.isfinite(qml_profile).any():
         raise ValueError(

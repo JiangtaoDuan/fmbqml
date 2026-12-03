@@ -102,7 +102,7 @@ def bai_ng_factor_count(X, kmax=None):
         G_inv = np.linalg.pinv(G, rcond=1e-10)
 
     Z = X - X @ betahat @ G_inv @ betahat.T
-    var_Z_kmax = np.sum(Z ** 2) / (N * T)
+    var_Z_kmax = np.sum(Z**2) / (N * T)
     # ----------------------------------
     # --- Computation of the V(k,Fk) ---
     # ----------------------------------
@@ -131,7 +131,7 @@ def bai_ng_factor_count(X, kmax=None):
 
         Z_k = X - X @ betahat_k @ G_inv @ betahat_k.T
 
-        V[k - 1] = np.sum(Z_k ** 2) / (N * T)
+        V[k - 1] = np.sum(Z_k**2) / (N * T)
 
     # -----------------------------------
     # --- Panel Information Criteria ----
@@ -158,11 +158,13 @@ def bai_ng_factor_count(X, kmax=None):
     BIC3[0, 1] = mean_X_squared
 
     CNT = min(N, T)
-    penalty = np.array([
-        (N + T) / (N * T) * np.log((N * T) / (N + T)),
-        (N + T) / (N * T) * np.log(CNT),
-        np.log(CNT) / CNT
-    ])
+    penalty = np.array(
+        [
+            (N + T) / (N * T) * np.log((N * T) / (N + T)),
+            (N + T) / (N * T) * np.log(CNT),
+            np.log(CNT) / CNT,
+        ]
+    )
 
     kk = np.arange(1, kmax + 1).reshape(-1, 1)
 
@@ -174,7 +176,9 @@ def bai_ng_factor_count(X, kmax=None):
         IC[1:, 1:4] = np.log(V.reshape(-1, 1)) + kk * penalty
 
     # BIC3 criterion
-    BIC3[1:, 1] = V + kk.flatten() * var_Z_kmax * (N + T - kk.flatten()) * np.log(N * T) / (N * T)
+    BIC3[1:, 1] = V + kk.flatten() * var_Z_kmax * (N + T - kk.flatten()) * np.log(
+        N * T
+    ) / (N * T)
 
     # AIC3 criterion
     AIC3[1:, 1] = V + kk.flatten() * var_Z_kmax * (N + T - kk.flatten()) * 2 / (N * T)
@@ -206,17 +210,17 @@ def bai_ng_factor_count(X, kmax=None):
     # ================
 
     results = {
-        'khat': khat,
-        'khat_IC': khat_IC,
-        'khat_PC': khat_PC,
-        'khat_BIC3': khat_BIC3,
-        'khat_AIC3': khat_AIC3,
-        'kmax': kmax,
-        'IC': IC,
-        'PC': PC,
-        'AIC3': AIC3,
-        'BIC3': BIC3,
-        'Vkmax': var_Z_kmax
+        "khat": khat,
+        "khat_IC": khat_IC,
+        "khat_PC": khat_PC,
+        "khat_BIC3": khat_BIC3,
+        "khat_AIC3": khat_AIC3,
+        "kmax": kmax,
+        "IC": IC,
+        "PC": PC,
+        "AIC3": AIC3,
+        "BIC3": BIC3,
+        "Vkmax": var_Z_kmax,
     }
 
     return results

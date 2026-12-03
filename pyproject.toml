@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fmbqml"
-version = "0.1.7"
+version = "0.1.8"
 description = "Structural-break detection in high-dimensional factor models using QML methods."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -59,6 +59,14 @@ test = [
     "pytest>=7.0",
 ]
 docs = [
-    "sphinx>=8.2",
-    "furo",
+    "sphinx>=5.3.0",
+    "sphinx-rtd-theme>=1.1.1",
+]
+dev = [
+    "pytest>=7.0",
+    "ruff",
+    "build",
+    "twine",
+    "sphinx>=5.3.0",
+    "sphinx-rtd-theme>=1.1.1",
 ]

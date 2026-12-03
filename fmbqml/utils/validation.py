@@ -1,4 +1,3 @@
-
 """Argument validation shared by public estimators and tests."""
 
 import warnings
@@ -28,20 +27,17 @@ def validate_alpha(alpha: float) -> float:
     """Validate the LR-test significance level (0.01, 0.05, or 0.1)."""
     if isinstance(alpha, bool) or not isinstance(alpha, Real):
         raise TypeError(
-            f"Significance level 'alpha' must be one of "
-            f"(0.01, 0.05, 0.1). Got {alpha}."
+            f"Significance level 'alpha' must be one of (0.01, 0.05, 0.1). Got {alpha}."
         )
 
     alpha = float(alpha)
 
     if alpha not in (0.01, 0.05, 0.1):
         raise ValueError(
-            f"Significance level 'alpha' must be one of "
-            f"(0.01, 0.05, 0.1). Got {alpha}."
+            f"Significance level 'alpha' must be one of (0.01, 0.05, 0.1). Got {alpha}."
         )
 
     return alpha
-
 
 
 def validate_boolean(value, name: str) -> bool:
@@ -66,9 +62,7 @@ def validate_nonnegative_integer(value, name: str) -> int:
     Validate a non-negative integer.
     """
     if isinstance(value, bool) or not isinstance(value, Integral) or value < 0:
-        raise ValueError(
-            f"{name} must be a non-negative integer. Got {name}={value}."
-        )
+        raise ValueError(f"{name} must be a non-negative integer. Got {name}={value}.")
 
     return int(value)
 
@@ -93,6 +87,7 @@ def validate_random_state(random_state):
         )
 
     return int(random_state)
+
 
 def _get_max_factor_dim(T: int, N: int) -> int:
     """
@@ -131,6 +126,7 @@ def validate_max_factors(max_factors: int, T: int, N: int) -> int:
 # ---------------------------------------------------------------------
 # Simulation input validation
 # ---------------------------------------------------------------------
+
 
 def validate_simulation_dimensions(n_samples, n_features, n_factors):
     """Validate the dimensions used by the simulation functions.
@@ -341,7 +337,9 @@ def validate_simulation_random_state(random_state):
         return random_state
     if random_state is None:
         return None
-    if isinstance(random_state, (bool, np.bool_)) or not isinstance(random_state, Integral):
+    if isinstance(random_state, (bool, np.bool_)) or not isinstance(
+        random_state, Integral
+    ):
         raise TypeError(
             "random_state must be None, a nonnegative integer, "
             "or a NumPy random generator."

@@ -1,4 +1,3 @@
-
 """HAC covariance estimation shared by break tests."""
 
 from numbers import Real
@@ -129,25 +128,17 @@ def hac_newey_west_94(X, e, cons, kernel, a, pw, p_min, p_max, m):
         sq = 0.0
 
         for lag in range(n + 1):
-            scalar = (
-                w.T
-                @ (Z[:T - lag, :].T @ Z[lag:, :] / T)
-                @ w
-            )
+            scalar = w.T @ (Z[: T - lag, :].T @ Z[lag:, :] / T) @ w
 
             s[lag] = float(scalar.item())
             s0 += 2.0 * s[lag]
-            sq += 2.0 * (lag ** q) * s[lag]
+            sq += 2.0 * (lag**q) * s[lag]
 
         s0 -= s[0]
 
-        rhat = m * cr * ((sq / s0) ** 2) ** (
-            1.0 / (2 * q + 1)
-        )
+        rhat = m * cr * ((sq / s0) ** 2) ** (1.0 / (2 * q + 1))
 
-        ST = int(
-            np.floor(rhat * T ** (1.0 / (2 * q + 1)))
-        )
+        ST = int(np.floor(rhat * T ** (1.0 / (2 * q + 1))))
 
         ST = min(max(ST, 0), T - 1)
 
@@ -155,7 +146,7 @@ def hac_newey_west_94(X, e, cons, kernel, a, pw, p_min, p_max, m):
         phi_hat = np.zeros((k, k))
 
         for lag in range(ST + 1):
-            z1 = Z[:T - lag, :]
+            z1 = Z[: T - lag, :]
             z2 = Z[lag:, :]
 
             gamma = z1.T @ z2 / T
@@ -176,7 +167,7 @@ def hac_newey_west_94(X, e, cons, kernel, a, pw, p_min, p_max, m):
 
     for lag in range(Betahat.shape[1] // k):
         start = lag * k
-        D -= Betahat[:, start:start + k]
+        D -= Betahat[:, start : start + k]
 
     try:
         D_inv = np.linalg.inv(D)

@@ -18,10 +18,18 @@ from ._helpers import (
 
 def test_joint_feasibility_accounts_for_estimated_factor_count():
     X, _ = sim_singular_shift(
-        n_samples=20, n_features=12, n_factors=4, tau=0.5, random_state=33,
+        n_samples=20,
+        n_features=12,
+        n_factors=4,
+        tau=0.5,
+        random_state=33,
     )
     model = MultiBreakQML(
-        X, max_break=5, max_factors=4, factor_criterion="IC1", trim_ratio=0.05,
+        X,
+        max_break=5,
+        max_factors=4,
+        factor_criterion="IC1",
+        trim_ratio=0.05,
     )
 
     with pytest.warns(RuntimeWarning, match="4 estimated factors"):
@@ -40,7 +48,9 @@ def test_joint_feasibility_accounts_for_estimated_factor_count():
 
 def test_find_min_qml_rejects_factor_dimension_infeasibility():
     factors = np.random.default_rng(22).normal(size=(20, 4))
-    with pytest.raises(ValueError, match="infeasible for the estimated factor dimension"):
+    with pytest.raises(
+        ValueError, match="infeasible for the estimated factor dimension"
+    ):
         find_min_qml(factors, T=20, h=1, m=5)
 
 
@@ -380,21 +390,41 @@ def test_ic_losses_match_joint_lr_objectives(monkeypatch):
     factors = testing_module._normalize_factors(factors)
     # Force estimation and testing to use the same normalized factors.
     monkeypatch.setattr(joint_module, "_select_factor_number", lambda *a, **k: 2)
-    monkeypatch.setattr(joint_module, "eig_sort", lambda *a: (factors / np.sqrt(60), np.diag([2., 1.])))
-    monkeypatch.setattr(joint_module, "_estimate_factor_var_spectral_radius", lambda f: 0.)
-    monkeypatch.setattr(testing_module, "factor_long_run_covariance", lambda f: np.eye(3))
-    monkeypatch.setattr(testing_module, "joint_sup_lr_cv", lambda *a, **k: (np.array([1., 2., 3.]), np.zeros(2)))
-
-    _, _, path = joint_module.joint_estimation(
-        rng.normal(size=(60, 4)), 12, 2, 2, 0, 0
+    monkeypatch.setattr(
+        joint_module,
+        "eig_sort",
+        lambda *a: (factors / np.sqrt(60), np.diag([2.0, 1.0])),
     )
-    assert path[0]["loss"] == pytest.approx(60 * safe_logdet(factors.T @ factors / 60), abs=1e-12)
+    monkeypatch.setattr(
+        joint_module, "_estimate_factor_var_spectral_radius", lambda f: 0.0
+    )
+    monkeypatch.setattr(
+        testing_module, "factor_long_run_covariance", lambda f: np.eye(3)
+    )
+    monkeypatch.setattr(
+        testing_module,
+        "joint_sup_lr_cv",
+        lambda *a, **k: (np.array([1.0, 2.0, 3.0]), np.zeros(2)),
+    )
+
+    _, _, path = joint_module.joint_estimation(rng.normal(size=(60, 4)), 12, 2, 2, 0, 0)
+    assert path[0]["loss"] == pytest.approx(
+        60 * safe_logdet(factors.T @ factors / 60), abs=1e-12
+    )
     for m in (1, 2):
-        test = testing_module._run_joint_sup_lr(factors, m, trim_ratio=0.2, n_sim=2, grid_size=30)
-        assert path[m]["loss"] == pytest.approx(test["alternative_objective"], abs=1e-10)
+        test = testing_module._run_joint_sup_lr(
+            factors, m, trim_ratio=0.2, n_sim=2, grid_size=30
+        )
+        assert path[m]["loss"] == pytest.approx(
+            test["alternative_objective"], abs=1e-10
+        )
         assert path[m]["loss"] == path[m]["raw_find_min_qml_value"]
-        assert test["test_statistic"] == pytest.approx(max(0., path[0]["loss"] - path[m]["loss"]), abs=1e-10)
-        assert path[m]["IC"] == pytest.approx(path[m]["loss"] + m * path[m]["penalty_per_break"])
+        assert test["test_statistic"] == pytest.approx(
+            max(0.0, path[0]["loss"] - path[m]["loss"]), abs=1e-10
+        )
+        assert path[m]["IC"] == pytest.approx(
+            path[m]["loss"] + m * path[m]["penalty_per_break"]
+        )
 
 
 def test_zero_break_loss_is_full_sample_objective(monkeypatch):
@@ -403,8 +433,14 @@ def test_zero_break_loss_is_full_sample_objective(monkeypatch):
 
     factors = np.random.default_rng(3).normal(size=(30, 2)) * 3
     monkeypatch.setattr(joint_module, "_select_factor_number", lambda *a, **k: 2)
-    monkeypatch.setattr(joint_module, "eig_sort", lambda *a: (factors / np.sqrt(30), np.diag([2., 1.])))
-    monkeypatch.setattr(joint_module, "_estimate_factor_var_spectral_radius", lambda f: 0.)
+    monkeypatch.setattr(
+        joint_module,
+        "eig_sort",
+        lambda *a: (factors / np.sqrt(30), np.diag([2.0, 1.0])),
+    )
+    monkeypatch.setattr(
+        joint_module, "_estimate_factor_var_spectral_radius", lambda f: 0.0
+    )
     _, _, path = joint_module.joint_estimation(np.ones((30, 4)), 5, 2, 0, 0, 0)
     assert path[0]["loss"] == pytest.approx(30 * safe_logdet(factors.T @ factors / 30))
     assert path[0]["raw_find_min_qml_value"] is None
@@ -421,6 +457,7 @@ def test_classify_joint_breaks_rejects_empty_estimated_breakpoint_set():
 
     with pytest.raises(ValueError, match="No estimated breakpoints"):
         model.classify_joint_breaks()
+
 
 def test_qml_cost_matches_direct_segment_products():
     factors = np.random.default_rng(12).normal(size=(12, 3))

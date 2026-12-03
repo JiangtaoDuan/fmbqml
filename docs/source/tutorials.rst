@@ -26,6 +26,20 @@ Generate a panel, estimate a single breakpoint, and inspect the result:
 For your own data, pass a NumPy array or pandas DataFrame with time
 observations in rows and cross-sectional units in columns.
 
+Breakpoint labels in result displays
+------------------------------------
+
+For NumPy inputs and DataFrames whose index equals the default sequence
+``0, 1, ..., T-1``, result displays omit observation labels. Date, string,
+and non-default integer indices are displayed when breakpoint labels are
+available. This rule applies to single- and multiple-break results, both
+for ``print(result)`` and ``result.summary()``.
+
+Use ``result.summary(include_labels=False)`` to hide labels in the detailed
+summary. The corresponding result attributes, such as ``break_label`` or
+``break_labels`` and their candidate counterparts, remain available even
+when their labels are omitted from the display.
+
 Advanced usage
 --------------
 
@@ -149,8 +163,7 @@ be used to save the figure. The marked candidate location is the LR-profile maxi
 Whether it is reported as an accepted breakpoint depends on the LR-test
 decision.
 
-The standalone ``examples/single_break.py`` script displays its figures and
-saves them in ``examples/figures``. It creates the directory if needed.
+The standalone ``examples/single_break.py`` script displays its figures.
 
 Direct QML breakpoint estimation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -271,6 +284,18 @@ breaks using the information criterion.
    print(estimate.breakpoints)
    print(estimate.break_types)
 
+For example, when one breakpoint is selected at position 60, the compact
+output includes:
+
+.. code-block:: text
+
+   Number of breaks: 1
+   Estimated breakpoints: [60]
+
+The detailed summary uses the same field names and represents the breakpoint
+positions as a list. When no break is selected, both displays show ``None``
+for the estimated breakpoints.
+
 The default ``min_break=0`` allows the no-break specification to be selected.
 Set ``min_break`` to a positive integer only when the application requires a
 minimum number of breaks. The result's ``ic_path`` attribute provides the
@@ -281,11 +306,19 @@ information-criterion values used for model comparison.
    ic_table = estimate.ic_path
    print(ic_table)
 
+   # Display IC and loss values as a fixed-point table.
+   print(estimate.format_ic_path_table())
+
    fig, ax = estimate.plot_ic_path(show=True)
 
+``format_ic_path_table()`` also displays as a table when evaluated directly
+in an interactive session. It formats ``IC`` and ``loss`` to four decimal
+places. The public ``ic_path`` is an independent copy that retains the stored
+numerical values and missing values without rounding.
+
 The plot is based on the stored estimation path and does not rerun the
-optimization. The standalone ``examples/multiple_break.py`` script also
-saves this figure in ``examples/figures``.
+optimization. The standalone ``examples/multiple_break.py`` script displays
+this figure. Pass ``save_path`` to ``plot_ic_path()`` if you want to save it.
 
 Joint sup-LR testing
 ^^^^^^^^^^^^^^^^^^^^

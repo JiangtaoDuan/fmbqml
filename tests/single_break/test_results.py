@@ -1,11 +1,42 @@
 """Tests for single-break result objects and reporting."""
 
 import numpy as np
+import pytest
 
 import fmbqml.single_break.model as qml_module
 from fmbqml import SingleBreakQML, SingleBreakResults
 
 from ._helpers import generate_panel_data, make_fake_factor_estimator
+
+
+@pytest.mark.parametrize("reject", [True, False])
+def test_lr_summary_reports_alternative_hypothesis(reject):
+    result = SingleBreakResults(
+        {
+            "test_type": "lr_test",
+            "T": 100,
+            "N": 20,
+            "test_statistic": 5.0,
+            "critical_value": 8.0,
+            "significance_level": 0.05,
+            "reject_null": reject,
+            "candidate_breakpoint": 42,
+            "breakpoint": 42 if reject else None,
+        }
+    )
+    summary = result.summary()
+    assert "Alternative hypothesis: One structural break" in summary.as_text()
+    assert (
+        "<th>Alternative hypothesis</th><td>One structural break</td>"
+        in summary.as_html()
+    )
+    assert "Alternative hypothesis: & One structural break" in summary.as_latex()
+    assert "Alternative hypothesis" not in str(result)
+
+
+def test_estimation_summary_does_not_report_hypotheses():
+    result = SingleBreakResults({"test_type": "estimate_breakpoint", "breakpoint": 42})
+    assert "Alternative hypothesis" not in result.summary().as_text()
 
 
 def test_single_break_result_getter_returns_nested_copies():
@@ -29,21 +60,23 @@ def test_single_break_result_getter_returns_nested_copies():
 
 
 def test_single_break_result_print_is_compact_and_summary_is_detailed():
-    result = SingleBreakResults({
-        "test_type": "lr_test",
-        "T": 200,
-        "N": 100,
-        "factor_criterion": 0,
-        "estimated_factors": 4,
-        "test_statistic": 120.1234,
-        "critical_value": 10.5678,
-        "significance_level": 0.05,
-        "reject_null": True,
-        "breakpoint": 100,
-        "candidate_breakpoint": 100,
-        "break_type": "Type 1 (Singular)",
-        "monte_carlo_replications": 1000,
-    })
+    result = SingleBreakResults(
+        {
+            "test_type": "lr_test",
+            "T": 200,
+            "N": 100,
+            "factor_criterion": 0,
+            "estimated_factors": 4,
+            "test_statistic": 120.1234,
+            "critical_value": 10.5678,
+            "significance_level": 0.05,
+            "reject_null": True,
+            "breakpoint": 100,
+            "candidate_breakpoint": 100,
+            "break_type": "Type 1 (Singular)",
+            "monte_carlo_replications": 1000,
+        }
+    )
 
     printed = str(result)
     detailed = str(result.summary())
@@ -60,8 +93,11 @@ def test_single_break_result_print_is_compact_and_summary_is_detailed():
     assert "Candidate breakpoint under H1: 100" in detailed
     assert "Accepted breakpoint:" in detailed and "100" in detailed
     headings = [
-        "Model Information", "Hypothesis Test", "Breakpoint Estimation",
-        "Break Classification", "Notes",
+        "Model Information",
+        "Hypothesis Test",
+        "Breakpoint Estimation",
+        "Break Classification",
+        "Notes",
     ]
     positions = [detailed.index(heading) for heading in headings]
     assert positions == sorted(positions)
@@ -71,15 +107,17 @@ def test_single_break_result_print_is_compact_and_summary_is_detailed():
 
 
 def test_single_break_estimation_print_uses_same_compact_layout():
-    result = SingleBreakResults({
-        "test_type": "estimate_breakpoint",
-        "T": 200,
-        "N": 100,
-        "factor_criterion": 0,
-        "estimated_factors": 4,
-        "breakpoint": 100,
-        "break_type": "Type 1 (Singular)",
-    })
+    result = SingleBreakResults(
+        {
+            "test_type": "estimate_breakpoint",
+            "T": 200,
+            "N": 100,
+            "factor_criterion": 0,
+            "estimated_factors": 4,
+            "breakpoint": 100,
+            "break_type": "Type 1 (Singular)",
+        }
+    )
 
     printed = str(result)
     assert printed.startswith("SingleBreakQML Breakpoint Estimation\n")
@@ -88,17 +126,19 @@ def test_single_break_estimation_print_uses_same_compact_layout():
 
 
 def test_single_break_result_print_distinguishes_unaccepted_candidate():
-    result = SingleBreakResults({
-        "test_type": "lr_test",
-        "T": 100,
-        "N": 20,
-        "test_statistic": 5.0,
-        "critical_value": 8.0,
-        "significance_level": 0.05,
-        "reject_null": False,
-        "breakpoint": None,
-        "candidate_breakpoint": 42,
-    })
+    result = SingleBreakResults(
+        {
+            "test_type": "lr_test",
+            "T": 100,
+            "N": 20,
+            "test_statistic": 5.0,
+            "critical_value": 8.0,
+            "significance_level": 0.05,
+            "reject_null": False,
+            "breakpoint": None,
+            "candidate_breakpoint": 42,
+        }
+    )
 
     printed = str(result)
     detailed = str(result.summary())
@@ -110,15 +150,17 @@ def test_single_break_result_print_distinguishes_unaccepted_candidate():
 
 
 def test_single_break_estimation_print_is_compact():
-    result = SingleBreakResults({
-        "test_type": "estimate_breakpoint",
-        "T": 100,
-        "N": 20,
-        "factor_criterion": 1,
-        "estimated_factors": 3,
-        "breakpoint": 42,
-        "break_type": "Type 2 (Rotational)",
-    })
+    result = SingleBreakResults(
+        {
+            "test_type": "estimate_breakpoint",
+            "T": 100,
+            "N": 20,
+            "factor_criterion": 1,
+            "estimated_factors": 3,
+            "breakpoint": 42,
+            "break_type": "Type 2 (Rotational)",
+        }
+    )
 
     printed = str(result)
     assert "SingleBreakQML Breakpoint Estimation" in printed
@@ -155,6 +197,8 @@ def test_break_type_property_is_none_without_classification():
     model.is_tested = True
     model._last_result_type = "test"
     model._test_results = {
-        "test_type": "lr_test", "reject_null": True, "breakpoint": 15,
+        "test_type": "lr_test",
+        "reject_null": True,
+        "breakpoint": 15,
     }
     assert SingleBreakResults(model._get_active_results()).break_type is None

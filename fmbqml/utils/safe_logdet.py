@@ -6,10 +6,10 @@ import numpy as np
 
 
 def safe_logdet(
-        A,
-        *,
-        symmetry_rtol: float = 1e-10,
-        symmetry_atol: float = 0.0,
+    A,
+    *,
+    symmetry_rtol: float = 1e-10,
+    symmetry_atol: float = 0.0,
 ) -> float:
     """Compute a symmetric matrix log-determinant using Cholesky factorization.
 
@@ -47,10 +47,15 @@ def safe_logdet(
         or the resulting log-determinant is non-finite.
     """
     for tolerance in (symmetry_rtol, symmetry_atol):
-        if (isinstance(tolerance, (bool, np.bool_))
-                or not isinstance(tolerance, Real)
-                or not np.isfinite(tolerance) or tolerance < 0):
-            raise ValueError("Symmetry tolerances must be finite non-negative real scalars.")
+        if (
+            isinstance(tolerance, (bool, np.bool_))
+            or not isinstance(tolerance, Real)
+            or not np.isfinite(tolerance)
+            or tolerance < 0
+        ):
+            raise ValueError(
+                "Symmetry tolerances must be finite non-negative real scalars."
+            )
 
     try:
         raw = np.asarray(A)

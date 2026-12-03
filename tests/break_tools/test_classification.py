@@ -24,13 +24,18 @@ def test_classification_real_factor_selection_runs_without_mocks():
     loadings = rng.normal(size=(2, N))
     x = f @ loadings + 0.1 * rng.normal(size=(T, N))
     result = classify_break_types(
-        x, [45], max_factors=4, min_regime_length=10,
-        factor_criterion="IC2", full_sample_factor_number=3,
+        x,
+        [45],
+        max_factors=4,
+        min_regime_length=10,
+        factor_criterion="IC2",
+        full_sample_factor_number=3,
     )
     assert len(result["break_types"]) == 1
     assert result["regime_boundaries"] == [0, 45, 90]
     assert len(result["combined_factors"]) == 1
     assert result["break_types"][0] in {
-        "Type 1 (Singular)", "Type 2 (Rotational)",
+        "Type 1 (Singular)",
+        "Type 2 (Rotational)",
         "Unknown (invalid rank relation)",
     }

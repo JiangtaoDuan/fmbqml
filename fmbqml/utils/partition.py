@@ -6,10 +6,10 @@ import numpy as np
 
 
 def optimize_additive_partition(
-        values: np.ndarray,
-        n_segments: int,
-        min_length: int,
-        maximize: bool = False,
+    values: np.ndarray,
+    n_segments: int,
+    min_length: int,
+    maximize: bool = False,
 ) -> tuple[float, list[int]]:
     """Optimize an additive criterion over exactly ``n_segments`` segments.
 
@@ -83,9 +83,7 @@ def optimize_additive_partition(
                 end - min_length + 1,
             )
             candidates = dynamic[segment - 1, starts] + values[starts, end]
-            index = int(
-                np.argmax(candidates) if maximize else np.argmin(candidates)
-            )
+            index = int(np.argmax(candidates) if maximize else np.argmin(candidates))
             dynamic[segment, end] = candidates[index]
             previous[segment, end] = starts[index]
 

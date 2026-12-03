@@ -35,8 +35,7 @@ def _validate_breakpoint_sequence(breakpoints, T: int) -> list[int]:
     for index, value in enumerate(values):
         if isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral):
             raise TypeError(
-                f"breakpoints[{index}] must be an integer location; "
-                f"got {value!r}."
+                f"breakpoints[{index}] must be an integer location; got {value!r}."
             )
 
         value = int(value)
@@ -54,6 +53,7 @@ def _validate_breakpoint_sequence(breakpoints, T: int) -> list[int]:
 
     return validated
 
+
 def _zscore_columns(X: np.ndarray) -> np.ndarray:
     """
     Standardize each column using the sample standard deviation.
@@ -67,8 +67,7 @@ def _zscore_columns(X: np.ndarray) -> np.ndarray:
 
 
 def _criterion_vector_from_bai_ng_result(
-    result: dict[str, Any],
-    criterion: str
+    result: dict[str, Any], criterion: str
 ) -> np.ndarray:
     """
     Extract criterion values for k = 0, ..., kmax from bai_ng_factor_count output.
@@ -190,7 +189,7 @@ def _estimate_factor_number_by_nb(
     result = bai_ng_factor_count(Z, kmax=kmax_eff)
     values = _criterion_vector_from_bai_ng_result(result, factor_criterion)
 
-    sub_values = values[lower_eff:kmax_eff + 1]
+    sub_values = values[lower_eff : kmax_eff + 1]
     idx = int(np.argmin(sub_values))
 
     return int(lower_eff + idx)
@@ -288,10 +287,7 @@ def classify_break_types(
     breakpoints = _validate_breakpoint_sequence(breakpoints, T)
 
     if min_regime_length is not None:
-        min_length = U.validate_positive_integer(
-            min_regime_length,
-            "min_regime_length"
-        )
+        min_length = U.validate_positive_integer(min_regime_length, "min_regime_length")
     else:
         trim_ratio = U.validate_trim_ratio(trim_ratio)
         min_length = U.compute_min_segment_length(T, trim_ratio)
@@ -313,8 +309,7 @@ def classify_break_types(
             r_full = 0
     else:
         r_full = U.validate_nonnegative_integer(
-            full_sample_factor_number,
-            "full_sample_factor_number"
+            full_sample_factor_number, "full_sample_factor_number"
         )
     if len(breakpoints) == 0:
         return {
@@ -408,39 +403,38 @@ def classify_break_types(
                 break_type = "Type 1 (Singular)"
                 condition = (
                     f"r_j,j+1 ({r_j_j1}) > min(r_j,r_j+1) ({min_r}); "
-                    f"merged search grid=[{r_lower},{r_upper}]."
-                    + condition_extra
+                    f"merged search grid=[{r_lower},{r_upper}]." + condition_extra
                 )
             elif r_j_j1 == min_r:
                 break_type = "Type 2 (Rotational)"
                 condition = (
                     f"r_j,j+1 ({r_j_j1}) = min(r_j,r_j+1) ({min_r}); "
-                    f"merged search grid=[{r_lower},{r_upper}]."
-                    + condition_extra
+                    f"merged search grid=[{r_lower},{r_upper}]." + condition_extra
                 )
             else:
                 break_type = "Unknown (invalid rank relation)"
                 condition = (
                     f"Estimated r_j,j+1 ({r_j_j1}) < "
                     f"min(r_j,r_j+1) ({min_r}); "
-                    "this violates the expected rank relation."
-                    + condition_extra
+                    "this violates the expected rank relation." + condition_extra
                 )
 
         combined_factors.append(r_j_j1)
 
-        classification_criteria.append({
-            "break_index": bp,
-            "r_j": r_j,
-            "r_j1": r_j1,
-            "r_j_j1": r_j_j1,
-            "min_r": min_r,
-            "max_r": max_r,
-            "r_lower_for_merge": r_lower,
-            "r_upper_for_merge": r_upper,
-            "condition": condition,
-            "type": break_type,
-        })
+        classification_criteria.append(
+            {
+                "break_index": bp,
+                "r_j": r_j,
+                "r_j1": r_j1,
+                "r_j_j1": r_j_j1,
+                "min_r": min_r,
+                "max_r": max_r,
+                "r_lower_for_merge": r_lower,
+                "r_upper_for_merge": r_upper,
+                "condition": condition,
+                "type": break_type,
+            }
+        )
 
         break_types.append(break_type)
 

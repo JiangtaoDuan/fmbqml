@@ -1,5 +1,3 @@
-
-
 """Plotting helpers for LR and QML result profiles."""
 
 from os import PathLike
@@ -24,11 +22,11 @@ def _break_label(result):
 
 
 def plot_lr_profile(
-        result: dict[str, Any],
-        true_break: int | None = None,
-        figsize: tuple[int, int] = (8, 4),
-        save_path: str | PathLike[str] | None = None,
-        show: bool = True
+    result: dict[str, Any],
+    true_break: int | None = None,
+    figsize: tuple[int, int] = (8, 4),
+    save_path: str | PathLike[str] | None = None,
+    show: bool = True,
 ) -> tuple["Figure", "Axes"]:
     """
     Plot the likelihood-ratio profile for single-break analysis.
@@ -61,9 +59,7 @@ def plot_lr_profile(
         and candidate breakpoint locations.
     """
     if "candidate_breaks" not in result or "lr_profile" not in result:
-        raise ValueError(
-            "LR profile is not available. Run lr_test() first."
-        )
+        raise ValueError("LR profile is not available. Run lr_test() first.")
 
     candidate_breaks = result["candidate_breaks"]
     lr_profile = result["lr_profile"]
@@ -72,12 +68,7 @@ def plot_lr_profile(
 
     base_color = "blue"
 
-    ax.plot(
-        candidate_breaks,
-        lr_profile,
-        color=base_color,
-        label="LR statistic"
-    )
+    ax.plot(candidate_breaks, lr_profile, color=base_color, label="LR statistic")
 
     candidate_break = result.get("candidate_breakpoint")
     if candidate_break is None:
@@ -85,29 +76,19 @@ def plot_lr_profile(
 
     if candidate_break is not None:
         ax.axvline(
-            candidate_break,
-            color="red",
-            linestyle="--",
-            label="Candidate breakpoint"
+            candidate_break, color="red", linestyle="--", label="Candidate breakpoint"
         )
 
     if true_break is not None:
         ax.axvline(
-            true_break,
-            color=base_color,
-            linestyle=":",
-            linewidth=2,
-            label="True break"
+            true_break, color=base_color, linestyle=":", linewidth=2, label="True break"
         )
 
     critical_value = result.get("critical_value", None)
 
     if critical_value is not None:
         ax.axhline(
-            critical_value,
-            color=base_color,
-            linestyle="-.",
-            label="Critical value"
+            critical_value, color=base_color, linestyle="-.", label="Critical value"
         )
 
     ax.set_xlabel("Candidate break location")
@@ -126,11 +107,11 @@ def plot_lr_profile(
 
 
 def plot_qml_profile(
-        result: dict[str, Any],
-        true_break: int | None = None,
-        figsize: tuple[int, int] = (8, 4),
-        save_path: str | PathLike[str] | None = None,
-        show: bool = True
+    result: dict[str, Any],
+    true_break: int | None = None,
+    figsize: tuple[int, int] = (8, 4),
+    save_path: str | PathLike[str] | None = None,
+    show: bool = True,
 ) -> tuple["Figure", "Axes"]:
     """
     Plot the QML objective profile for single-break analysis.
@@ -173,12 +154,7 @@ def plot_qml_profile(
 
     fig, ax = plt.subplots(figsize=figsize)
 
-    ax.plot(
-        candidate_breaks,
-        qml_profile,
-        color="blue",
-        label="QML objective"
-    )
+    ax.plot(candidate_breaks, qml_profile, color="blue", label="QML objective")
 
     # Retrieve the estimated breakpoint from the stored result.
     estimated_break = result.get("candidate_breakpoint")
@@ -191,16 +167,12 @@ def plot_qml_profile(
             color="red",
             linestyle="--",
             linewidth=1.8,
-            label=_break_label(result)
+            label=_break_label(result),
         )
 
     if true_break is not None:
         ax.axvline(
-            true_break,
-            color="blue",
-            linestyle=":",
-            linewidth=2.2,
-            label="True break"
+            true_break, color="blue", linestyle=":", linewidth=2.2, label="True break"
         )
 
     ax.set_xlabel("Candidate break location")
@@ -247,11 +219,11 @@ def _find_column(df: pd.DataFrame, candidates: list[str]):
 
 
 def plot_ic_path(
-        result: dict[str, Any],
-        figsize: tuple[int, int] = (8, 4),
-        plot_loss: bool = True,
-        save_path: str | PathLike[str] | None = None,
-        show: bool = True
+    result: dict[str, Any],
+    figsize: tuple[int, int] = (8, 4),
+    plot_loss: bool = True,
+    save_path: str | PathLike[str] | None = None,
+    show: bool = True,
 ) -> tuple["Figure", "Axes"]:
     """
     Plot the information-criterion path for joint multiple-break estimation.
@@ -302,23 +274,17 @@ def plot_ic_path(
         raise ValueError("Information criterion path is empty.")
 
     m_col = _find_column(
-        ic_df,
-        ["m", "n_breaks", "num_breaks", "break_number", "number_of_breaks"]
+        ic_df, ["m", "n_breaks", "num_breaks", "break_number", "number_of_breaks"]
     )
 
-    ic_col = _find_column(
-        ic_df,
-        ["IC", "ic", "information_criterion", "criterion"]
-    )
+    ic_col = _find_column(ic_df, ["IC", "ic", "information_criterion", "criterion"])
 
     loss_col = _find_column(
-        ic_df,
-        ["loss", "Loss", "qml_loss", "mqml_loss", "objective", "qml_objective"]
+        ic_df, ["loss", "Loss", "qml_loss", "mqml_loss", "objective", "qml_objective"]
     )
 
     numeric_cols = [
-        col for col in ic_df.columns
-        if pd.api.types.is_numeric_dtype(ic_df[col])
+        col for col in ic_df.columns if pd.api.types.is_numeric_dtype(ic_df[col])
     ]
 
     if m_col is None:
@@ -334,10 +300,7 @@ def plot_ic_path(
             ic_col = candidates[0]
 
     if loss_col is None:
-        candidates = [
-            col for col in numeric_cols
-            if col not in {m_col, ic_col}
-        ]
+        candidates = [col for col in numeric_cols if col not in {m_col, ic_col}]
         if candidates:
             loss_col = candidates[0]
 
@@ -354,12 +317,12 @@ def plot_ic_path(
     labels = []
 
     if ic_col is not None:
-        line_ic, = ax.plot(
+        (line_ic,) = ax.plot(
             m_values,
             ic_df[ic_col],
             marker="o",
             color="blue",
-            label="Information criterion"
+            label="Information criterion",
         )
         handles.append(line_ic)
         labels.append("Information criterion")
@@ -375,20 +338,20 @@ def plot_ic_path(
             color="red",
             linestyle="--",
             linewidth=1.8,
-            label="Selected number of breaks"
+            label="Selected number of breaks",
         )
         handles.append(line_selected)
         labels.append("Selected number of breaks")
 
     if plot_loss and loss_col is not None:
         ax2 = ax.twinx()
-        line_loss, = ax2.plot(
+        (line_loss,) = ax2.plot(
             m_values,
             ic_df[loss_col],
             marker="s",
             linestyle=":",
             color="gray",
-            label="QML loss"
+            label="QML loss",
         )
         ax2.set_ylabel("QML loss")
         handles.append(line_loss)

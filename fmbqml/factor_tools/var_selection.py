@@ -1,6 +1,4 @@
-
 """Variance-based utilities for factor and rank selection."""
-
 
 import numpy as np
 
@@ -95,10 +93,7 @@ def fit_var(data: np.ndarray, p_min: int, p_max: int, cons: int):
 
         elif cons == 1:
             mean_vec = np.mean(data, axis=0)
-            Phizero = np.column_stack([
-                mean_vec,
-                np.zeros((k, k))
-            ])
+            Phizero = np.column_stack([mean_vec, np.zeros((k, k))])
             ehatzero = data - mean_vec
             num_para = k
 
@@ -106,10 +101,7 @@ def fit_var(data: np.ndarray, p_min: int, p_max: int, cons: int):
             raise ValueError("cons must be 0 or 1")
 
         Vzero = ehatzero.T @ ehatzero / (T - num_para)
-        BICzero = (
-            _logdet_cholesky(Vzero)
-            + num_para * np.log(T) / T
-        )
+        BICzero = _logdet_cholesky(Vzero) + num_para * np.log(T) / T
 
     # Handle the zero-lag-only case
     if p_max == 0:
@@ -121,25 +113,20 @@ def fit_var(data: np.ndarray, p_min: int, p_max: int, cons: int):
         X = np.ones((T - p, 1))
 
         for lag in range(1, p + 1):
-            X = np.column_stack([
-                X,
-                data[p - lag:T - lag, :]
-            ])
+            X = np.column_stack([X, data[p - lag : T - lag, :]])
 
         if cons == 0:
             X = X[:, 1:]
-            num_para = (k ** 2) * p
+            num_para = (k**2) * p
 
         elif cons == 1:
-            num_para = (k ** 2) * p + k
+            num_para = (k**2) * p + k
 
         else:
             raise ValueError("cons must be 0 or 1")
 
         # Ordinary least squares
-        Phi_p, _, _, _ = np.linalg.lstsq(
-            X, Y, rcond=None
-        )
+        Phi_p, _, _, _ = np.linalg.lstsq(X, Y, rcond=None)
 
         ehat_p = Y - X @ Phi_p
 
@@ -147,10 +134,7 @@ def fit_var(data: np.ndarray, p_min: int, p_max: int, cons: int):
         V_p = ehat_p.T @ ehat_p / T
 
         # BIC
-        BIC_p = (
-            _logdet_cholesky(V_p)
-            + num_para * np.log(T) / T
-        )
+        BIC_p = _logdet_cholesky(V_p) + num_para * np.log(T) / T
 
         Phi[p] = Phi_p
         ehat[p] = ehat_p
@@ -160,7 +144,7 @@ def fit_var(data: np.ndarray, p_min: int, p_max: int, cons: int):
     # Select the optimal positive lag order
     start = max(p_min, 1)
 
-    segment = -BIC[start:p_max + 1].reshape(-1, 1)
+    segment = -BIC[start : p_max + 1].reshape(-1, 1)
     selected_idx = rth(segment, 1)
 
     phat = int(selected_idx[0, 0] + start)

@@ -2,10 +2,10 @@
 
 from .nb_factors import bai_ng_factor_count
 from .panel_factor import estimate_panel_factors
-from .panel_factors_lr import estimate_panel_factors_lr
+from .panel_factor_norm import estimate_panel_factor_norm
 
 __all__ = [
     "bai_ng_factor_count",
+    "estimate_panel_factor_norm",
     "estimate_panel_factors",
-    "estimate_panel_factors_lr",
 ]

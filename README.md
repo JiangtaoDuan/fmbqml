@@ -3,6 +3,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![PyPI version](https://img.shields.io/pypi/v/fmbqml)](https://pypi.org/project/fmbqml/)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square)](LICENSE.txt)
+
 ## Introduction
 
 `fmbqml` is a Python package for detecting and estimating structural breaks in high-dimensional factor models using quasi-maximum likelihood (QML) methods. It provides procedures for single-break testing and estimation, joint multiple-break estimation, joint sup-LR testing, and break-type classification.
@@ -46,8 +47,12 @@ from fmbqml.datasets import sim_singular_shift
 
 # Generate a panel with one break at observation 60.
 X, true_breakpoints = sim_singular_shift(
-    n_samples=120, n_features=30, n_factors=2,
-    tau=0.5, shift_std=2.0, random_state=2024,
+    n_samples=120,
+    n_features=30,
+    n_factors=2,
+    tau=0.5,
+    shift_std=2.0,
+    random_state=2024,
 )
 print("True breakpoints:", true_breakpoints)  # [60]
 
@@ -94,8 +99,11 @@ from fmbqml.datasets import sim_singular_indep
 
 # Generate a panel with breaks at observations 50 and 100.
 X, true_breakpoints = sim_singular_indep(
-    n_samples=150, n_features=40, n_factors=2,
-    tau=[1 / 3, 2 / 3], random_state=2025,
+    n_samples=150,
+    n_features=40,
+    n_factors=2,
+    tau=[1 / 3, 2 / 3],
+    random_state=2025,
 )
 print("True breakpoints:", true_breakpoints)  # [50, 100]
 
@@ -142,14 +150,13 @@ In the joint sup-LR test, candidate breakpoints selected under the alternative a
 
 ## Examples
 
-Runnable Python scripts are available in the GitHub [`examples/`](https://github.com/JiangtaoDuan/fmbqml/tree/master/examples) directory. They cover the package's single-break and multiple-break workflows, including the FRED-MD empirical application.
+Runnable Python scripts are available in the GitHub [`examples/`](https://github.com/JiangtaoDuan/fmbqml/tree/master/examples) directory. They demonstrate single-break and multiple-break analysis, including an empirical application using the FRED-MD dataset.
 
-The single-break and multiple-break example scripts save their figures in `examples/figures` and create the directory if needed.
+The plotting methods provided by the package support saving figures through the `save_path` argument. For example, `result.plot_lr_profile(save_path="lr_profile.png")` saves the LR profile to the specified path.
 
 The Sphinx documentation source is available in the GitHub [`docs/`](https://github.com/JiangtaoDuan/fmbqml/tree/master/docs) directory. It includes the user guide, API reference, software-design description, and validation information.
 
 ## References
-
 
 The following publications provide background on high-dimensional factor models and structural-break estimation:
 

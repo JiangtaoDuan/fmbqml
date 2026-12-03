@@ -5,7 +5,6 @@ Theorem 5 of the multiple-change extension of the factor-model LR test.
 The supremum over admissible partitions is solved by dynamic programming.
 """
 
-
 import numpy as np
 
 import fmbqml.utils as U
@@ -36,12 +35,10 @@ def _normalize_factors(F_hat: np.ndarray) -> np.ndarray:
         raise ValueError("Estimated factors have no positive finite Gram spectrum.")
     tolerance = np.finfo(float).eps * max(gram.shape) * spectral_scale
     if np.min(eigenvalues) <= tolerance:
-        raise ValueError("Estimated factors are rank deficient under full-sample normalization.")
-    inverse_sqrt = (
-        eigenvectors
-        @ np.diag(1.0 / np.sqrt(eigenvalues))
-        @ eigenvectors.T
-    )
+        raise ValueError(
+            "Estimated factors are rank deficient under full-sample normalization."
+        )
+    inverse_sqrt = eigenvectors @ np.diag(1.0 / np.sqrt(eigenvalues)) @ eigenvectors.T
     return F_hat @ inverse_sqrt
 
 
@@ -126,9 +123,7 @@ def _run_joint_sup_lr(
 
     F_hat = _normalize_factors(F_hat)
 
-    alternative, breakpoint_array = find_min_qml(
-        F_hat, T, min_length, n_breaks
-    )
+    alternative, breakpoint_array = find_min_qml(F_hat, T, min_length, n_breaks)
     breakpoints = [int(point) for point in breakpoint_array]
     null_value = T * U.safe_logdet(F_hat.T @ F_hat / T)
     statistic = max(0.0, null_value - alternative)

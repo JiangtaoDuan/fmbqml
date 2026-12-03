@@ -105,9 +105,16 @@ Panel data
 
 Both model classes accept a two-dimensional NumPy array or pandas DataFrame
 with shape ``(T, N)``. Rows must represent time observations and columns
-must represent cross-sectional units. Input values must be numeric and
-finite. Missing values and positive or negative infinity are not supported.
+must represent cross-sectional units. Input values must be real, numeric and
+finite. Complex values, missing values and positive or negative infinity are
+not supported. NumPy masked arrays containing masked values are rejected;
+an array with no masked entries is accepted if its values meet the other
+input requirements.
 The panel must contain at least one series that varies over time.
+Both dimensions must be at least 2, and ``max_factors`` must be a positive
+integer no greater than ``min(T, N) - 1``.
+The models convert validated input to floating point for calculations;
+``get_data()`` returns a copy of the original NumPy array or DataFrame.
 The models do not automatically demean or standardize the full input panel.
 Breakpoint classification standardizes individual segments internally.
 

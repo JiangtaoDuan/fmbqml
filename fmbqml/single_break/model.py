@@ -12,7 +12,7 @@ import fmbqml.utils as U
 from fmbqml.break_tools import classify_breakpoint_result
 from fmbqml.factor_tools import (
     bai_ng_factor_count,
-    estimate_panel_factors_lr,
+    estimate_panel_factor_norm,
 )
 from fmbqml.single_break.qml_profile import compute_single_break_qml_profile
 from fmbqml.statistical_tools import critical_value_lr_hac_m, select_critical_value
@@ -39,7 +39,6 @@ class SingleBreakQML:
     """
 
     # Data and dimensions are protected; configuration changes use validated setters.
-    _PROTECTED_SETTINGS = ('T', 'N', 'trim_ratio', 'max_factors', 'factor_criterion')
 
     _CONFIG_SETTINGS = ("trim_ratio", "max_factors", "factor_criterion")
 
@@ -88,17 +87,19 @@ class SingleBreakQML:
         """Store a private, independent, non-writeable panel array."""
         values = np.ascontiguousarray(array, dtype=float)
         # Immutable bytes backing prevents re-enabling WRITEABLE through _X.
-        frozen = np.frombuffer(values.tobytes(), dtype=values.dtype).reshape(values.shape)
+        frozen = np.frombuffer(values.tobytes(), dtype=values.dtype).reshape(
+            values.shape
+        )
         object.__setattr__(self, "_X", frozen)
 
     CRITERION_NAMES = U.CRITERION_NAMES
 
     def __init__(
-            self,
-            X: np.ndarray | pd.DataFrame,
-            trim_ratio: float = 0.30,
-            max_factors: int = 10,
-            factor_criterion: int | str = "IC1"
+        self,
+        X: np.ndarray | pd.DataFrame,
+        trim_ratio: float = 0.30,
+        max_factors: int = 10,
+        factor_criterion: int | str = "IC1",
     ) -> None:
         """
         Initialize a SingleBreakQML object for structural break detection,
@@ -113,7 +114,8 @@ class SingleBreakQML:
             Must satisfy 0 < trim_ratio < 0.5.
         max_factors : int, default=10
             Maximum number of factors considered when estimating
-            the latent factor dimension.
+            the latent factor dimension. Must satisfy
+            ``1 <= max_factors <= min(T, N) - 1``.
         factor_criterion : int or str, default="IC1"
             Bai--Ng factor-number selection criterion. It can be specified
             either as an integer in {0,1,2,3,4,5,6,7} or as one of
@@ -135,7 +137,10 @@ class SingleBreakQML:
         self._reset_state()
         _logger.debug(
             "Initialized SingleBreakQML (T=%d, N=%d, trim_ratio=%s, max_factors=%d).",
-            self.T, self.N, self.trim_ratio, self.max_factors,
+            self.T,
+            self.N,
+            self.trim_ratio,
+            self.max_factors,
         )
 
     def __repr__(self) -> str:
@@ -200,9 +205,11 @@ class SingleBreakQML:
             specified Bai-Ng information criterion.
         """
         nb_factors_result = bai_ng_factor_count(self.X, self.max_factors)
-        return int(nb_factors_result['khat'][self.factor_criterion])
+        return int(nb_factors_result["khat"][self.factor_criterion])
 
-    def _calculate_factors(self, *, recalculate: bool = False) -> tuple[int, np.ndarray]:
+    def _calculate_factors(
+        self, *, recalculate: bool = False
+    ) -> tuple[int, np.ndarray]:
         """
         Return cached factors or estimate them when needed.
 
@@ -230,7 +237,7 @@ class SingleBreakQML:
                 "SingleBreakQML requires at least one factor."
             )
 
-        F_hat, L_hat, VNT = estimate_panel_factors_lr(self.X, nbhat_r)
+        F_hat, L_hat, VNT = estimate_panel_factor_norm(self.X, nbhat_r)
 
         self._nbhat_r = nbhat_r
         self._F_hat = F_hat
@@ -239,10 +246,7 @@ class SingleBreakQML:
 
         return nbhat_r, F_hat
 
-    def classify_break(
-            self,
-            verbose: bool = False
-    ) -> SingleBreakResults:
+    def classify_break(self, verbose: bool = False) -> SingleBreakResults:
         """Classify the latest estimated or accepted single breakpoint.
 
         The breakpoint is retrieved from the latest stored analysis result;
@@ -277,14 +281,8 @@ class SingleBreakQML:
 
         breakpoints = [breakpoint]
 
-        min_regime_length = U.compute_min_segment_length(
-            self.T,
-            self.trim_ratio
-        )
-        full_sample_factor_number = result.get(
-            "estimated_factors",
-            None
-        )
+        min_regime_length = U.compute_min_segment_length(self.T, self.trim_ratio)
+        full_sample_factor_number = result.get("estimated_factors", None)
 
         updated_result, _ = classify_breakpoint_result(
             X=self.X,
@@ -307,12 +305,12 @@ class SingleBreakQML:
         return SingleBreakResults(deepcopy(updated_result))
 
     def lr_test(
-            self,
-            alpha: float = 0.01,
-            classify: bool = True,
-            n_sim: int = 5000,
-            random_state: int | None = None,
-            n_jobs: int = -1
+        self,
+        alpha: float = 0.01,
+        classify: bool = True,
+        n_sim: int = 5000,
+        random_state: int | None = None,
+        n_jobs: int = -1,
     ) -> SingleBreakResults:
         """
         Perform the likelihood ratio (LR) test for a structural break.
@@ -364,7 +362,9 @@ class SingleBreakQML:
         start_time = perf_counter()
         _logger.info(
             "Starting single-break LR test (T=%d, N=%d, alpha=%s).",
-            self.T, self.N, alpha,
+            self.T,
+            self.N,
+            alpha,
         )
 
         T_min, T_max = U.calculate_break_range(self.T, self.trim_ratio)
@@ -414,43 +414,41 @@ class SingleBreakQML:
 
         break_label = U.map_breakpoint_to_label(breakpoint, self._row_index)
         candidate_break_label = U.map_breakpoint_to_label(
-            candidate_breakpoint,
-            self._row_index
+            candidate_breakpoint, self._row_index
         )
 
         test_results = {
-            'test_type': 'lr_test',
-            'breakpoint': breakpoint,
-            'candidate_breakpoint': candidate_breakpoint,
-            'break_label': break_label,
-            'candidate_break_label': candidate_break_label,
-            'reject_null': result_rej,
-            'test_statistic': lr_stat,
-            'critical_value': level,
-            'significance_level': alpha,
-            'estimated_factors': nbhat_r,
-            'factor_criterion': self.factor_criterion,
-            'search_range': (T_min, T_max),
-            'candidate_breaks': candidate_breaks,
-            'lr_profile': lr_profile,
-            'qml_profile': qml_profile,
-            'monte_carlo_replications': n_sim,
-            'grid_size': _SINGLE_LR_GRID_SIZE,
-            'random_state': random_state,
-            'classify': bool(classify),
-            'max_factors': self.max_factors,
-            'trim_ratio': self.trim_ratio,
-            'T': self.T,
-            'N': self.N,
+            "test_type": "lr_test",
+            "_display_break_labels": U.has_meaningful_row_labels(self._row_index),
+            "breakpoint": breakpoint,
+            "candidate_breakpoint": candidate_breakpoint,
+            "break_label": break_label,
+            "candidate_break_label": candidate_break_label,
+            "reject_null": result_rej,
+            "test_statistic": lr_stat,
+            "critical_value": level,
+            "significance_level": alpha,
+            "estimated_factors": nbhat_r,
+            "factor_criterion": self.factor_criterion,
+            "search_range": (T_min, T_max),
+            "candidate_breaks": candidate_breaks,
+            "lr_profile": lr_profile,
+            "qml_profile": qml_profile,
+            "monte_carlo_replications": n_sim,
+            "grid_size": _SINGLE_LR_GRID_SIZE,
+            "random_state": random_state,
+            "classify": bool(classify),
+            "max_factors": self.max_factors,
+            "trim_ratio": self.trim_ratio,
+            "T": self.T,
+            "N": self.N,
         }
 
         # Classification is part of this analysis transaction.  Work on the
         # local result so a classification failure cannot partially replace
         # the last successful model result.
         if classify and breakpoint is not None:
-            min_regime_length = U.compute_min_segment_length(
-                self.T, self.trim_ratio
-            )
+            min_regime_length = U.compute_min_segment_length(self.T, self.trim_ratio)
             test_results, _ = classify_breakpoint_result(
                 X=self.X,
                 breakpoints=[breakpoint],
@@ -478,10 +476,7 @@ class SingleBreakQML:
 
         return SingleBreakResults(deepcopy(test_results))
 
-    def estimate_breakpoint(
-            self,
-            classify: bool = True
-    ) -> SingleBreakResults:
+    def estimate_breakpoint(self, classify: bool = True) -> SingleBreakResults:
         """
         Estimate the structural breakpoint using the SingleBreakQML criterion.
 
@@ -507,7 +502,8 @@ class SingleBreakQML:
         start_time = perf_counter()
         _logger.info(
             "Starting single-break QML estimation (T=%d, N=%d).",
-            self.T, self.N,
+            self.T,
+            self.N,
         )
 
         T_min, T_max = U.calculate_break_range(self.T, self.trim_ratio)
@@ -528,31 +524,30 @@ class SingleBreakQML:
         break_label = U.map_breakpoint_to_label(breakpoint, self._row_index)
 
         estimation_results = {
-            'test_type': 'estimate_breakpoint',
-            'breakpoint': breakpoint,
-            'candidate_breakpoint': breakpoint,
-            'break_label': break_label,
-            'candidate_break_label': break_label,
-            'reject_null': None,
-            'test_statistic': None,
-            'critical_value': None,
-            'significance_level': None,
-            'estimated_factors': nbhat_r,
-            'factor_criterion': self.factor_criterion,
-            'search_range': (T_min, T_max),
-            'candidate_breaks': candidate_breaks,
-            'qml_profile': qml_profile,
-            'max_factors': self.max_factors,
-            'trim_ratio': self.trim_ratio,
-            'T': self.T,
-            'N': self.N,
-            'classify': bool(classify),
+            "test_type": "estimate_breakpoint",
+            "_display_break_labels": U.has_meaningful_row_labels(self._row_index),
+            "breakpoint": breakpoint,
+            "candidate_breakpoint": breakpoint,
+            "break_label": break_label,
+            "candidate_break_label": break_label,
+            "reject_null": None,
+            "test_statistic": None,
+            "critical_value": None,
+            "significance_level": None,
+            "estimated_factors": nbhat_r,
+            "factor_criterion": self.factor_criterion,
+            "search_range": (T_min, T_max),
+            "candidate_breaks": candidate_breaks,
+            "qml_profile": qml_profile,
+            "max_factors": self.max_factors,
+            "trim_ratio": self.trim_ratio,
+            "T": self.T,
+            "N": self.N,
+            "classify": bool(classify),
         }
 
         if classify and breakpoint is not None:
-            min_regime_length = U.compute_min_segment_length(
-                self.T, self.trim_ratio
-            )
+            min_regime_length = U.compute_min_segment_length(self.T, self.trim_ratio)
             estimation_results, _ = classify_breakpoint_result(
                 X=self.X,
                 breakpoints=[breakpoint],
@@ -576,8 +571,6 @@ class SingleBreakQML:
         )
 
         return SingleBreakResults(deepcopy(estimation_results))
-
-
 
     def get_data(self) -> np.ndarray | pd.DataFrame:
         """
@@ -620,18 +613,17 @@ class SingleBreakQML:
         elif self._F_hat is None or self._L_hat is None or self._VNT is None:
             self._calculate_factors()
 
-        return _FactorEstimatesDict({
-            'F_hat': self._F_hat.copy() if self._F_hat is not None else None,
-            'L_hat': self._L_hat.copy() if self._L_hat is not None else None,
-            'VNT': self._VNT.copy() if hasattr(self._VNT, 'copy') else self._VNT,
-            'estimated_factors': self._nbhat_r,
-            'factor_criterion': self.factor_criterion
-        })
+        return _FactorEstimatesDict(
+            {
+                "F_hat": self._F_hat.copy() if self._F_hat is not None else None,
+                "L_hat": self._L_hat.copy() if self._L_hat is not None else None,
+                "VNT": self._VNT.copy() if hasattr(self._VNT, "copy") else self._VNT,
+                "estimated_factors": self._nbhat_r,
+                "factor_criterion": self.factor_criterion,
+            }
+        )
 
-    def set_data(
-            self,
-            new_data: np.ndarray | pd.DataFrame
-    ) -> "SingleBreakQML":
+    def set_data(self, new_data: np.ndarray | pd.DataFrame) -> "SingleBreakQML":
         """Replace the panel data and clear all cached results.
 
         Previously returned result objects remain independent snapshots.
@@ -659,11 +651,7 @@ class SingleBreakQML:
 
         new_T, new_N = new_X.shape
 
-        new_max_factors = U.validate_max_factors(
-            self.max_factors,
-            new_T,
-            new_N
-        )
+        new_max_factors = U.validate_max_factors(self.max_factors, new_T, new_N)
 
         _ = U.calculate_break_range(new_T, self.trim_ratio)
 
@@ -677,7 +665,8 @@ class SingleBreakQML:
         self._reset_state()
         _logger.info(
             "Updated single-break input data (T=%d, N=%d); cleared cached state.",
-            self.T, self.N,
+            self.T,
+            self.N,
         )
 
         return self
@@ -688,17 +677,19 @@ class SingleBreakQML:
         These are configuration settings, not fitted QML or LR results.
         ``factor_criterion`` is returned in its internally normalized form.
         """
-        return _DisplayDict({
-            "trim_ratio": self.trim_ratio,
-            "max_factors": self.max_factors,
-            "factor_criterion": self.factor_criterion,
-        })
+        return _DisplayDict(
+            {
+                "trim_ratio": self.trim_ratio,
+                "max_factors": self.max_factors,
+                "factor_criterion": self.factor_criterion,
+            }
+        )
 
     def set_parameters(
-            self,
-            trim_ratio: float | None = None,
-            max_factors: int | None = None,
-            factor_criterion: int | str | None = None
+        self,
+        trim_ratio: float | None = None,
+        max_factors: int | None = None,
+        factor_criterion: int | str | None = None,
     ) -> "SingleBreakQML":
         """Update model settings and clear all cached results.
 
@@ -728,9 +719,7 @@ class SingleBreakQML:
         """
 
         new_trim_ratio = (
-            self.trim_ratio
-            if trim_ratio is None
-            else U.validate_trim_ratio(trim_ratio)
+            self.trim_ratio if trim_ratio is None else U.validate_trim_ratio(trim_ratio)
         )
 
         new_max_factors = (
@@ -755,7 +744,9 @@ class SingleBreakQML:
         _logger.info(
             "Updated single-break model parameters (trim_ratio=%s, "
             "max_factors=%d, factor_criterion=%s); cleared cached state.",
-            self.trim_ratio, self.max_factors, self.factor_criterion,
+            self.trim_ratio,
+            self.max_factors,
+            self.factor_criterion,
         )
 
         return self

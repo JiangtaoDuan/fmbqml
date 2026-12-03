@@ -20,7 +20,7 @@ jobs:
       - name: Install Ruff
         run: python -m pip install ruff==0.12.12
       - name: Check code style
-        run: ruff check fmbqml tests
+        run: ruff check fmbqml tests examples
 
   tests:
     name: Tests (Python ${{ matrix.python-version }})

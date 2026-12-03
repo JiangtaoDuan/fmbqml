@@ -33,25 +33,38 @@ def test_hac_matches_independent_numpy_reference(cons, pw):
 
 def test_brownian_motion_increment_scaling():
     seed, grid_size, dimension = 181, 20, 2
-    motion = simulate_brownian_motion(1, grid_size, dimension, np.random.default_rng(seed))
+    motion = simulate_brownian_motion(
+        1, grid_size, dimension, np.random.default_rng(seed)
+    )
     increments = np.diff(np.column_stack((np.zeros(dimension), motion)), axis=1)
     rng = np.random.default_rng(seed)
     expected = np.array([rng.standard_normal(dimension) for _ in range(grid_size)]).T
-    np.testing.assert_allclose(increments * np.sqrt(grid_size), expected, rtol=1e-13, atol=1e-13)
+    np.testing.assert_allclose(
+        increments * np.sqrt(grid_size), expected, rtol=1e-13, atol=1e-13
+    )
 
 
 def test_joint_lr_and_simulated_critical_values_against_reference():
     _, factors = _reference_factors()
     result = _run_joint_sup_lr(
-        _normalize_factors(factors), n_breaks=1, trim_ratio=0.2,
-        alpha=0.05, n_sim=6, grid_size=20, random_state=73,
+        _normalize_factors(factors),
+        n_breaks=1,
+        trim_ratio=0.2,
+        alpha=0.05,
+        n_sim=6,
+        grid_size=20,
+        random_state=73,
     )
     assert result["breakpoints"] == [40]
     assert result["test_statistic"] == pytest.approx(9.917383631547388, abs=1e-8)
     assert result["critical_value"] == pytest.approx(13.66295571090166, abs=1e-8)
     assert not result["reject_null"]
     cv, simulated = simulate_single_sup_lr_critical_values(
-        np.eye(1), trim_ratio=0.3, n_sim=5, grid_size=60, random_state=19,
+        np.eye(1),
+        trim_ratio=0.3,
+        n_sim=5,
+        grid_size=60,
+        random_state=19,
     )
     np.testing.assert_allclose(cv, [1.5717881900938602] * 3, rtol=1e-9, atol=1e-10)
     assert simulated[0] == pytest.approx(0.4157258398890229, abs=1e-10)

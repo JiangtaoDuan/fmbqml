@@ -1,13 +1,10 @@
-
-
 """Formatting helpers for breakpoint-classification results."""
 
 from collections.abc import Iterable
 
 
 def summarize_break_types(
-        break_types: Iterable | None,
-        n_breakpoints: int | None = None
+    break_types: Iterable | None, n_breakpoints: int | None = None
 ) -> dict[str, int]:
     """
     Summarize breakpoint types.
@@ -32,13 +29,11 @@ def summarize_break_types(
     break_types = list(break_types)
 
     type1_count = sum(
-        1 for bt in break_types
-        if isinstance(bt, str) and bt.startswith("Type 1")
+        1 for bt in break_types if isinstance(bt, str) and bt.startswith("Type 1")
     )
 
     type2_count = sum(
-        1 for bt in break_types
-        if isinstance(bt, str) and bt.startswith("Type 2")
+        1 for bt in break_types if isinstance(bt, str) and bt.startswith("Type 2")
     )
 
     if n_breakpoints is None:

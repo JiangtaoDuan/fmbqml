@@ -1,6 +1,7 @@
 """Tests for multiple-break result objects and reporting."""
 
 import ast
+import re
 
 import numpy as np
 import pandas as pd
@@ -14,15 +15,22 @@ from ._helpers import generate_panel_data, make_fake_ic_path
 def test_summary_wraps_long_breakpoint_fields():
     breakpoints = [119, 287, 592, 613, 732, 810, 925, 1032, 1145, 1260, 1380, 1492]
     labels = [f"{year}-01" for year in range(2000, 2012)]
-    result = MultiBreakResults({
-        "test_type": "mqml_joint", "T": 1600, "N": 10,
-        "n_breaks": len(breakpoints), "breakpoints": breakpoints,
-        "break_labels": labels,
-    })
+    result = MultiBreakResults(
+        {
+            "test_type": "mqml_joint",
+            "T": 1600,
+            "N": 10,
+            "n_breaks": len(breakpoints),
+            "breakpoints": breakpoints,
+            "break_labels": labels,
+        }
+    )
     lines = str(result.summary()).splitlines()
 
-    for field, expected in (("Estimated breakpoints:", breakpoints),
-                            ("Breakpoint labels:", labels)):
+    for field, expected in (
+        ("Estimated breakpoints:", breakpoints),
+        ("Breakpoint labels:", labels),
+    ):
         start = next(i for i, line in enumerate(lines) if field in line)
         value_column = lines[start].index("[")
         field_lines = [lines[start]]
@@ -70,24 +78,26 @@ def test_multiple_break_result_getters_return_nested_copies():
 
 
 def test_multiple_break_result_print_is_compact_and_summary_is_detailed():
-    result = MultiBreakResults({
-        "test_type": "joint_sup_lr",
-        "T": 600,
-        "N": 100,
-        "factor_criterion": 0,
-        "estimated_factors": 12,
-        "n_breaks": 3,
-        "test_statistic": 13228.7429,
-        "critical_value": 3921.1606,
-        "significance_level": 0.05,
-        "reject_null": True,
-        "candidate_breakpoints": [150, 300, 450],
-        "breakpoints": [150, 300, 450],
-        "break_types": ["Type 1 (Singular)"] * 3,
-        "regime_factors": [3, 3, 3, 3],
-        "combined_factors": [6, 6, 6],
-        "monte_carlo_replications": 1000,
-    })
+    result = MultiBreakResults(
+        {
+            "test_type": "joint_sup_lr",
+            "T": 600,
+            "N": 100,
+            "factor_criterion": 0,
+            "estimated_factors": 12,
+            "n_breaks": 3,
+            "test_statistic": 13228.7429,
+            "critical_value": 3921.1606,
+            "significance_level": 0.05,
+            "reject_null": True,
+            "candidate_breakpoints": [150, 300, 450],
+            "breakpoints": [150, 300, 450],
+            "break_types": ["Type 1 (Singular)"] * 3,
+            "regime_factors": [3, 3, 3, 3],
+            "combined_factors": [6, 6, 6],
+            "monte_carlo_replications": 1000,
+        }
+    )
 
     printed = str(result)
     detailed = str(result.summary())
@@ -106,8 +116,11 @@ def test_multiple_break_result_print_is_compact_and_summary_is_detailed():
     assert "Hypothesis Test" in detailed
     assert "Break Classification" in detailed
     headings = [
-        "Model Information", "Hypothesis Test", "Breakpoint Estimation",
-        "Break Classification", "Notes",
+        "Model Information",
+        "Hypothesis Test",
+        "Breakpoint Estimation",
+        "Break Classification",
+        "Notes",
     ]
     positions = [detailed.index(heading) for heading in headings]
     assert positions == sorted(positions)
@@ -119,18 +132,20 @@ def test_multiple_break_result_print_is_compact_and_summary_is_detailed():
 
 
 def test_multiple_break_result_summary_distinguishes_unaccepted_candidates():
-    result = MultiBreakResults({
-        "test_type": "joint_sup_lr",
-        "T": 100,
-        "N": 20,
-        "n_breaks": 2,
-        "test_statistic": 10.0,
-        "critical_value": 12.0,
-        "significance_level": 0.05,
-        "reject_null": False,
-        "candidate_breakpoints": [30, 70],
-        "breakpoints": [],
-    })
+    result = MultiBreakResults(
+        {
+            "test_type": "joint_sup_lr",
+            "T": 100,
+            "N": 20,
+            "n_breaks": 2,
+            "test_statistic": 10.0,
+            "critical_value": 12.0,
+            "significance_level": 0.05,
+            "reject_null": False,
+            "candidate_breakpoints": [30, 70],
+            "breakpoints": [],
+        }
+    )
 
     detailed = str(result.summary())
     printed = str(result)
@@ -143,29 +158,54 @@ def test_multiple_break_result_summary_distinguishes_unaccepted_candidates():
 
 
 def test_multiple_break_estimation_print_is_compact():
-    result = MultiBreakResults({
-        "test_type": "mqml_joint",
-        "T": 80,
-        "N": 12,
-        "factor_criterion": 5,
-        "estimated_factors": 3,
-        "n_breaks": 2,
-        "breakpoints": [20, 50],
-        "break_types": ["Type 1 (Singular)", "Type 2 (Rotational)"],
-        "regime_factors": [2, 2, 2],
-        "combined_factors": [3, 2],
-    })
+    result = MultiBreakResults(
+        {
+            "test_type": "mqml_joint",
+            "T": 80,
+            "N": 12,
+            "factor_criterion": 5,
+            "estimated_factors": 3,
+            "n_breaks": 2,
+            "breakpoints": [20, 50],
+            "break_types": ["Type 1 (Singular)", "Type 2 (Rotational)"],
+            "regime_factors": [2, 2, 2],
+            "combined_factors": [3, 2],
+        }
+    )
 
     printed = str(result)
     detailed = str(result.summary())
 
     assert "MultiBreakQML Joint Estimation" in printed
-    assert "Selected breaks: 2" in printed
-    assert "Estimated breakpoints: 20, 50" in printed
+    assert "Number of breaks: 2" in printed
+    assert "Estimated breakpoints: [20, 50]" in printed
     assert "Breakpoint types: Type 1 (Singular), Type 2 (Rotational)" in printed
-    assert "\n\nSelected breaks: 2" in printed
+    assert "\n\nNumber of breaks: 2" in printed
     assert "Break Classification" not in printed
     assert "Break Classification" in detailed
+
+
+@pytest.mark.parametrize(
+    "breakpoints, expected",
+    [
+        ([], "None"),
+        ([60], "[60]"),
+        ([20, 50], "[20, 50]"),
+    ],
+)
+def test_estimation_breakpoint_display_matches_summary(breakpoints, expected):
+    result = MultiBreakResults(
+        {
+            "test_type": "mqml_joint",
+            "T": 100,
+            "N": 10,
+            "n_breaks": len(breakpoints),
+            "breakpoints": breakpoints,
+        }
+    )
+    for output in (str(result), str(result.summary())):
+        assert re.search(rf"Number of breaks:\s*{len(breakpoints)}\b", output)
+        assert re.search(r"Estimated breakpoints:\s*" + re.escape(expected), output)
 
 
 def test_result_constructor_requires_dictionary():
@@ -178,9 +218,7 @@ def test_ic_path_property_returns_dataframe_and_independent_copy():
     model = MultiBreakQML(X, max_break=2, max_factors=3)
 
     model.joint_estimated = True
-    model._joint_results = {
-        "ic_path": make_fake_ic_path()
-    }
+    model._joint_results = {"ic_path": make_fake_ic_path()}
 
     ic_path = MultiBreakResults(model._joint_results).ic_path
 
@@ -203,3 +241,86 @@ def test_ic_path_property_returns_dataframe_and_independent_copy():
     new_ic_path = MultiBreakResults(model._joint_results).ic_path
     assert new_ic_path.loc[0, "IC"] == 10.0
     assert new_ic_path.loc[2, "estimated_breakpoints"] == [20, 50]
+
+
+def test_ic_path_preserves_missing_and_small_values():
+    result = MultiBreakResults(
+        {
+            "test_type": "mqml_joint",
+            "ic_path": [
+                {"m": 0, "IC": np.nan, "loss": None},
+                {"m": 1, "IC": 1e-9, "loss": -1e-9},
+                {"m": 2, "IC": 1e-8, "loss": -1e-8},
+            ],
+        }
+    )
+    path = result.ic_path
+    assert pd.isna(path.loc[0, "IC"])
+    assert pd.isna(path.loc[0, "loss"])
+    assert path.loc[1, "IC"] == 1e-9
+    assert path.loc[1, "loss"] == -1e-9
+    assert path.loc[2, "IC"] == 1e-8
+    assert path.loc[2, "loss"] == -1e-8
+    assert np.isnan(result._results["ic_path"][0]["IC"])
+    assert result._results["ic_path"][1]["IC"] == 1e-9
+
+
+def test_ic_path_table_rounds_display_without_changing_values():
+    result = MultiBreakResults(
+        {
+            "test_type": "mqml_joint",
+            "ic_path": [
+                {"m": 0, "IC": 1e-9, "loss": -1e-9},
+                {"m": 1, "IC": 0.123456, "loss": -0.987654},
+                {"m": 2, "IC": np.nan, "loss": np.nan},
+            ],
+        }
+    )
+    text = str(result.format_ic_path_table())
+    assert "0.0000" in text
+    assert "-0.0000" not in text
+    assert "0.1235" in text and "-0.9877" in text
+    assert "NaN" in text
+    assert result.ic_path.loc[0, "IC"] == 1e-9
+    assert result.ic_path.loc[0, "loss"] == -1e-9
+    assert pd.isna(result.ic_path.loc[2, "IC"])
+
+
+def test_plot_ic_path_uses_original_values():
+    import matplotlib.pyplot as plt
+
+    result = MultiBreakResults(
+        {
+            "test_type": "mqml_joint",
+            "ic_path": [
+                {"m": 0, "IC": 1e-9, "loss": -1e-9},
+                {"m": 1, "IC": 2e-8, "loss": -2e-8},
+            ],
+        }
+    )
+    fig, ax = result.plot_ic_path(show=False)
+    try:
+        np.testing.assert_array_equal(ax.lines[0].get_ydata(), [1e-9, 2e-8])
+        np.testing.assert_array_equal(fig.axes[1].lines[0].get_ydata(), [-1e-9, -2e-8])
+    finally:
+        plt.close(fig)
+
+
+def test_ic_path_accepts_columns_containing_only_missing_values():
+    result = MultiBreakResults({"ic_path": [{"m": 0, "IC": None, "loss": None}]})
+    path = result.ic_path
+    assert pd.isna(path.loc[0, "IC"])
+    assert pd.isna(path.loc[0, "loss"])
+
+
+def test_formatted_ic_path_displays_as_written():
+    result = MultiBreakResults(
+        {
+            "test_type": "mqml_joint",
+            "ic_path": [
+                {"m": 0, "IC": 0.0, "loss": 0.0},
+                {"m": 1, "IC": 1.0, "loss": 2.0},
+            ],
+        }
+    )
+    assert repr(result.format_ic_path_table()) == str(result.format_ic_path_table())

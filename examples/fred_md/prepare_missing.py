@@ -49,11 +49,11 @@ def transxf(x, tcode):
 
     elif tcode == 2:
         # First difference: x(t)-x(t-1)
-        y[1:n] = x[1:n] - x[0:n - 1]
+        y[1:n] = x[1:n] - x[0 : n - 1]
 
     elif tcode == 3:
         # Second difference
-        y[2:n] = x[2:n] - 2.0 * x[1:n - 1] + x[0:n - 2]
+        y[2:n] = x[2:n] - 2.0 * x[1 : n - 1] + x[0 : n - 2]
 
     elif tcode == 4:
         # Natural log: ln(x)
@@ -68,7 +68,7 @@ def transxf(x, tcode):
             y[:] = np.nan
         elif np.nanmin(x) > small:
             lx = np.log(x)
-            y[1:n] = lx[1:n] - lx[0:n - 1]
+            y[1:n] = lx[1:n] - lx[0 : n - 1]
 
     elif tcode == 6:
         # Second difference of natural log
@@ -76,13 +76,13 @@ def transxf(x, tcode):
             y[:] = np.nan
         elif np.nanmin(x) > small:
             lx = np.log(x)
-            y[2:n] = lx[2:n] - 2.0 * lx[1:n - 1] + lx[0:n - 2]
+            y[2:n] = lx[2:n] - 2.0 * lx[1 : n - 1] + lx[0 : n - 2]
 
     elif tcode == 7:
         # First difference of percent change
         y1 = np.full(n, np.nan, dtype=float)
-        y1[1:n] = (x[1:n] - x[0:n - 1]) / x[0:n - 1]
-        y[2:n] = y1[2:n] - y1[1:n - 1]
+        y1[1:n] = (x[1:n] - x[0 : n - 1]) / x[0 : n - 1]
+        y[2:n] = y1[2:n] - y1[1 : n - 1]
 
     else:
         raise ValueError(f"Unknown transformation code: {tcode}")

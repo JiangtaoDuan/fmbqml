@@ -1,7 +1,6 @@
-
 """Public interface for structural-break analysis in factor models."""
 
-__version__ = "0.1.7"
+__version__ = "0.1.8"
 
 from .multiple_break.model import (
     MultiBreakQML,

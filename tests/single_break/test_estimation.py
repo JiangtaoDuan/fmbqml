@@ -18,7 +18,7 @@ def test_calculate_factors_positive_factor_runs(monkeypatch):
     def fake_bai_ng_factor_count(X, max_factors):
         return {"khat": np.array([2, 2, 2, 2, 2, 2, 2, 2])}
 
-    def fake_estimate_panel_factors_lr(X, r):
+    def fake_estimate_panel_factor_norm(X, r):
         F_hat = np.ones((X.shape[0], r))
         L_hat = np.ones((X.shape[1], r))
         VNT = np.array([[1.0]])
@@ -26,7 +26,7 @@ def test_calculate_factors_positive_factor_runs(monkeypatch):
 
     monkeypatch.setattr(qml_module, "bai_ng_factor_count", fake_bai_ng_factor_count)
     monkeypatch.setattr(
-        qml_module, "estimate_panel_factors_lr", fake_estimate_panel_factors_lr
+        qml_module, "estimate_panel_factor_norm", fake_estimate_panel_factor_norm
     )
 
     r_hat, F_hat = model._calculate_factors()
@@ -147,7 +147,9 @@ def test_factor_estimates_are_reused_across_single_break_workflows(monkeypatch):
         return F_hat.copy(), L_hat.copy(), VNT.copy()
 
     monkeypatch.setattr(qml_module, "bai_ng_factor_count", fake_factor_count)
-    monkeypatch.setattr(qml_module, "estimate_panel_factors_lr", fake_factor_estimation)
+    monkeypatch.setattr(
+        qml_module, "estimate_panel_factor_norm", fake_factor_estimation
+    )
     monkeypatch.setattr(
         qml_module,
         "critical_value_lr_hac_m",

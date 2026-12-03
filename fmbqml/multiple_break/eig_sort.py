@@ -5,7 +5,6 @@ from scipy.sparse.linalg import eigs
 
 
 def eig_sort(X, r):
-
     """
     Decompose a square matrix and return up to ``r`` sorted eigenpairs.
 

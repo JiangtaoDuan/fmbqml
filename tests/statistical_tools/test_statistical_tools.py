@@ -28,6 +28,7 @@ def test_brownian_rejects_a_grid_with_no_points():
     with pytest.raises(ValueError, match="no simulation points"):
         simulate_brownian_motion(0.01, 1, 1)
 
+
 def test_hac_prewhitening_preserves_original_inverse_path(monkeypatch):
     X = np.arange(24, dtype=float).reshape(8, 3)
     e = np.ones((8, 1))
@@ -84,6 +85,7 @@ def test_hac_four_cons_pw_combinations_real_var_path():
             outputs.append(hac)
     assert len(outputs) == 4
 
+
 def test_select_critical_value_function():
     cv = np.array([1.0, 2.0, 3.0])
 
@@ -96,9 +98,9 @@ def test_select_critical_value_function():
 
 
 def test_bridge_scores_accept_singular_psd_covariance():
-    grid = np.array([0., 0.1, -0.3, 0.2, 0.])
+    grid = np.array([0.0, 0.1, -0.3, 0.2, 0.0])
     bridge = np.vstack((grid, grid))
-    scores = bridge_score_matrix(bridge, np.array([[1., 1.], [1., 1.]]), 1)
+    scores = bridge_score_matrix(bridge, np.array([[1.0, 1.0], [1.0, 1.0]]), 1)
     assert np.isfinite(scores[0, 1])
     assert scores[0, 1] >= 0
     assert np.isneginf(scores[0, 0])
@@ -107,12 +109,14 @@ def test_bridge_scores_accept_singular_psd_covariance():
 def test_critical_value_simulators_reproducible():
     omega = np.eye(1)
     first, draws1 = simulate_single_sup_lr_critical_values(
-        omega, 0.2, n_sim=6, grid_size=20, random_state=91)
+        omega, 0.2, n_sim=6, grid_size=20, random_state=91
+    )
     second, draws2 = simulate_single_sup_lr_critical_values(
-        omega, 0.2, n_sim=6, grid_size=20, random_state=91)
+        omega, 0.2, n_sim=6, grid_size=20, random_state=91
+    )
     np.testing.assert_array_equal(first, second)
     np.testing.assert_array_equal(draws1, draws2)
-    j1, d1 = joint_sup_lr_cv(omega, 1, .2, 4, 12, 5)
-    j2, d2 = joint_sup_lr_cv(omega, 1, .2, 4, 12, 5)
+    j1, d1 = joint_sup_lr_cv(omega, 1, 0.2, 4, 12, 5)
+    j2, d2 = joint_sup_lr_cv(omega, 1, 0.2, 4, 12, 5)
     np.testing.assert_array_equal(j1, j2)
     np.testing.assert_array_equal(d1, d2)

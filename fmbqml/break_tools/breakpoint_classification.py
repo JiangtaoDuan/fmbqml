@@ -1,4 +1,3 @@
-
 """Utilities for breakpoint classification."""
 
 from collections.abc import Sequence
@@ -9,18 +8,18 @@ from fmbqml.break_tools.classify_break_types import classify_break_types
 
 
 def classify_breakpoint_result(
-        X,
-        breakpoints: Sequence[int] | None,
-        result_dict: dict[str, Any],
-        max_factors: int,
-        factor_criterion: int,
-        full_sample_factor_number: int | None,
-        T: int,
-        trim_ratio: float | None = None,
-        min_regime_length: int | None = None,
-        full_sample_standardize: bool = False,
-        segment_standardize: bool = True,
-        verbose: bool = False
+    X,
+    breakpoints: Sequence[int] | None,
+    result_dict: dict[str, Any],
+    max_factors: int,
+    factor_criterion: int,
+    full_sample_factor_number: int | None,
+    T: int,
+    trim_ratio: float | None = None,
+    min_regime_length: int | None = None,
+    full_sample_standardize: bool = False,
+    segment_standardize: bool = True,
+    verbose: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """
     Classify one or multiple breakpoints and update a result dictionary.
@@ -136,9 +135,9 @@ def classify_breakpoint_result(
     except TypeError as exc:
         msg = str(exc)
         if (
-                "full_sample_factor_number" in msg
-                or "full_sample_standardize" in msg
-                or "segment_standardize" in msg
+            "full_sample_factor_number" in msg
+            or "full_sample_standardize" in msg
+            or "segment_standardize" in msg
         ):
             raise TypeError(
                 "classify_break_types() must support the arguments "
@@ -156,33 +155,23 @@ def classify_breakpoint_result(
     updated_result["classification_criteria"] = classification.get(
         "classification_criteria", []
     )
-    updated_result["regime_boundaries"] = classification.get(
-        "regime_boundaries", []
-    )
-    updated_result["n_regimes"] = classification.get(
-        "n_regimes",
-        len(breakpoints) + 1
-    )
+    updated_result["regime_boundaries"] = classification.get("regime_boundaries", [])
+    updated_result["n_regimes"] = classification.get("n_regimes", len(breakpoints) + 1)
 
     updated_result["classification_r_full"] = classification.get(
-        "r_full",
-        classification_r_full
+        "r_full", classification_r_full
     )
     updated_result["classification_factor_criterion"] = classification.get(
-        "factor_criterion",
-        factor_criterion
+        "factor_criterion", factor_criterion
     )
 
     if min_regime_length is not None:
         updated_result["min_regime_length"] = min_regime_length
     else:
-        updated_result["min_regime_length"] = classification.get(
-            "min_regime_length"
-        )
+        updated_result["min_regime_length"] = classification.get("min_regime_length")
 
     updated_result["break_type_summary"] = summarize_break_types(
-        break_types,
-        n_breakpoints=len(breakpoints)
+        break_types, n_breakpoints=len(breakpoints)
     )
 
     if len(break_types) > 0:
@@ -190,19 +179,13 @@ def classify_breakpoint_result(
     else:
         updated_result["break_type"] = None
 
-    updated_result["classification_full_sample_standardize"] = (
-        full_sample_standardize
-    )
+    updated_result["classification_full_sample_standardize"] = full_sample_standardize
     updated_result["classification_segment_standardize"] = segment_standardize
 
     classification["break_type"] = updated_result["break_type"]
     classification["break_type_summary"] = updated_result["break_type_summary"]
-    classification["classification_r_full"] = updated_result[
-        "classification_r_full"
-    ]
-    classification["classification_full_sample_standardize"] = (
-        full_sample_standardize
-    )
+    classification["classification_r_full"] = updated_result["classification_r_full"]
+    classification["classification_full_sample_standardize"] = full_sample_standardize
     classification["classification_segment_standardize"] = segment_standardize
 
     if verbose:

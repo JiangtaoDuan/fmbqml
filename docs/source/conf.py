@@ -53,22 +53,8 @@ if (
 else:
     intersphinx_mapping = {}
 
-html_theme = "furo"
+html_theme = "sphinx_rtd_theme"
+html_theme_options = {"navigation_depth": 6}
 html_title = f"{project} {release} documentation"
 html_static_path = []
 exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
-
-
-def _expand_api_navigation(app, pagename, templatename, context, doctree):
-    """Include API sections and members in Furo's expandable navigation."""
-    from furo.navigation import get_navigation_tree
-
-    if "toctree" in context:
-        tree = context["toctree"](
-            collapse=False, titles_only=False, maxdepth=6, includehidden=True
-        )
-        context["furo_navigation_tree"] = get_navigation_tree(tree)
-
-
-def setup(app):
-    app.connect("html-page-context", _expand_api_navigation, priority=600)

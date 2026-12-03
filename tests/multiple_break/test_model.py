@@ -235,7 +235,12 @@ def test_multiple_break_public_boolean_options_are_validated():
 def test_configuration_direct_assignment_and_get_parameters():
     model = MultiBreakQML(generate_panel_data(), max_break=2, max_factors=5)
     initial = model.get_parameters()
-    assert set(initial) == {"max_break", "trim_ratio", "max_factors", "factor_criterion"}
+    assert set(initial) == {
+        "max_break",
+        "trim_ratio",
+        "max_factors",
+        "factor_criterion",
+    }
     initial["max_break"] = 123
     assert model.max_break == 2
     model._F_hat = np.ones((model.T, 1))
@@ -258,9 +263,7 @@ def test_configuration_direct_assignment_and_get_parameters():
 
 
 def test_factor_matrix_properties_return_independent_copies():
-    model = MultiBreakQML(
-        generate_panel_data(T=80, N=12), max_break=2, max_factors=5
-    )
+    model = MultiBreakQML(generate_panel_data(T=80, N=12), max_break=2, max_factors=5)
     model._r_hat = 2
     model._F_hat = np.arange(model.T * 2, dtype=float).reshape(model.T, 2)
     model._L_hat = np.arange(model.N * 2, dtype=float).reshape(model.N, 2)

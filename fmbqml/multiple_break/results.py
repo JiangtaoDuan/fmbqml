@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING, Any
 import pandas as pd
 
 import fmbqml.utils as U
+from fmbqml.utils.formatting import _format_observation_labels
+from fmbqml.utils.result_formatting import compact_header, compact_lr_lines
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -103,7 +105,12 @@ class MultiBreakResults:
 
     @property
     def candidate_break_labels(self) -> Any:
-        """Original observation labels for candidate breakpoints under H1."""
+        """Original observation labels for candidate breakpoints under H1.
+
+        DataFrame index labels remain accessible, including default RangeIndex
+        values, which are omitted from formatted output. Labels may be None or
+        empty when no labels or candidate breakpoints are available.
+        """
         return deepcopy(self._get("candidate_break_labels"))
 
     @property
@@ -135,8 +142,9 @@ class MultiBreakResults:
         """Public IC path with the statistics relevant to model comparison.
 
         Diagnostic fields remain in the internal result dictionary, but are
-        intentionally excluded from this user-facing DataFrame. All values
-        are copied; this property never modifies the stored results.
+        intentionally excluded from this user-facing DataFrame. IC and loss
+        values, including missing values, retain their stored values. The
+        returned DataFrame is an independent copy.
         """
         value = self._get("ic_path")
         if value is None:
@@ -144,10 +152,16 @@ class MultiBreakResults:
 
         table = pd.DataFrame(deepcopy(value))
         columns = ("m", "IC", "loss", "estimated_breakpoints")
-        return table.loc[:, [key for key in columns if key in table.columns]].copy()
+        table = table.loc[:, [key for key in columns if key in table.columns]].copy()
+
+        return table
 
     def format_ic_path_table(self) -> str:
-        """Format the public IC path with fixed-point IC and loss values."""
+        """Format the public IC path with fixed-point IC and loss values.
+
+        The returned text is displayed as a table both with ``print()`` and
+        when the call is evaluated on its own in an interactive session.
+        """
         if self._get("test_type") != "mqml_joint":
             raise ValueError(
                 "An information-criterion path requires joint QML estimation."
@@ -155,43 +169,36 @@ class MultiBreakResults:
 
         table = self.ic_path
         if table is None or table.empty:
-            return "No information-criterion path available."
+            return U.DisplayText("No information-criterion path available.")
 
         def format_value(value):
-            return f"{0.0 if abs(value) < 0.00005 else value:.4f}"
+            text = f"{value:.4f}"
+            return "0.0000" if text == "-0.0000" else text
 
         formatters = {
-            key: format_value
-            for key in ("IC", "loss")
-            if key in table.columns
+            key: format_value for key in ("IC", "loss") if key in table.columns
         }
-        display_table = table.rename(columns={"estimated_breakpoints": "Estimated breakpoints"})
-        return display_table.to_string(index=False, formatters=formatters)
+        display_table = table.rename(
+            columns={"estimated_breakpoints": "Estimated breakpoints"}
+        )
+        return U.DisplayText(
+            display_table.to_string(index=False, formatters=formatters)
+        )
 
     @property
     def break_labels(self) -> Any:
-        """Original observation labels for accepted or estimated breakpoints."""
+        """Original observation labels for accepted or estimated breakpoints.
+
+        DataFrame index labels remain accessible, including default RangeIndex
+        values, which are omitted from formatted output. Labels may be None or
+        empty when no labels or breakpoints are available.
+        """
         return deepcopy(self._get("break_labels"))
 
     @property
     def min_segment_length(self) -> int | None:
         """Minimum segment length implied by the trimming requirement."""
         return self._get("min_segment_length")
-
-
-
-    @staticmethod
-    def _format_compact_value(value: Any, digits: int = 4) -> str:
-        """Format a scalar for the compact string representation."""
-        if value is None:
-            return "N/A"
-        try:
-            number = float(value)
-        except (TypeError, ValueError):
-            return str(value)
-        if not pd.notna(number):
-            return "N/A"
-        return f"{number:.{digits}f}"
 
     @staticmethod
     def _compact_breakpoint_values(values: Any) -> list[Any]:
@@ -222,24 +229,15 @@ class MultiBreakResults:
             or self._get("critical_value") is not None
         )
         title = (
-            "MultiBreakQML Joint LR Test"
-            if is_lr else "MultiBreakQML Joint Estimation"
+            "MultiBreakQML Joint LR Test" if is_lr else "MultiBreakQML Joint Estimation"
         )
-        lines = [title, "-" * len(title)]
-
-        T, N = self._get("T"), self._get("N")
-        if T is not None or N is not None:
-            lines.append(f"Sample size: T = {T if T is not None else 'N/A'}, "
-                         f"N = {N if N is not None else 'N/A'}")
-
-        n_factors = self._get("estimated_factors")
-        criterion = self._get("factor_criterion")
-        if n_factors is not None:
-            factor_text = f"Estimated factors: {n_factors}"
-            if criterion is not None:
-                criterion = U.CRITERION_NAMES.get(criterion, criterion)
-                factor_text += f" ({criterion})"
-            lines.append(factor_text)
+        lines = compact_header(
+            title,
+            self._get("T"),
+            self._get("N"),
+            self._get("estimated_factors"),
+            self._get("factor_criterion"),
+        )
 
         if is_lr:
             # Compact output reports accepted breakpoints only. Candidate
@@ -248,33 +246,15 @@ class MultiBreakResults:
             if len(lines) > 2:
                 lines.append("")
 
-            lines.append(
-                f"LR statistic: {self._format_compact_value(self._get('test_statistic'))}"
-            )
-
-            alpha = self._get("significance_level", self._get("alpha"))
-            critical = self._get("critical_value")
-            if alpha is not None:
-                try:
-                    alpha_text = f"{float(alpha) * 100:g}%"
-                except (TypeError, ValueError):
-                    alpha_text = str(alpha)
-                lines.append(
-                    f"Critical value ({alpha_text}): "
-                    f"{self._format_compact_value(critical)}"
-                )
-            elif critical is not None:
-                lines.append(
-                    f"Critical value: {self._format_compact_value(critical)}"
-                )
-
             reject = self._get("reject_null")
-            decision = (
-                "Not available" if reject is None
-                else "Reject H0" if bool(reject)
-                else "Do not reject H0"
+            lines.extend(
+                compact_lr_lines(
+                    self._get("test_statistic"),
+                    self._get("critical_value"),
+                    self._get("significance_level", self._get("alpha")),
+                    reject,
+                )
             )
-            lines.append(f"Decision: {decision}")
 
             if reject is not None and bool(reject):
                 breakpoints = self._compact_breakpoint_values(
@@ -291,29 +271,40 @@ class MultiBreakResults:
 
             lines.append("")
             lines.append(
-                f"{breakpoint_label}: "
-                f"{self._format_compact_breakpoints(breakpoints)}"
+                f"{breakpoint_label}: {self._format_compact_breakpoints(breakpoints)}"
             )
         else:
             if len(lines) > 2:
                 lines.append("")
-            breakpoints = self._compact_breakpoint_values(
-                self._get("breakpoints", [])
-            )
+            breakpoints = self._compact_breakpoint_values(self._get("breakpoints", []))
             n_breaks = self._get("n_breaks")
             if n_breaks is None:
                 n_breaks = len(breakpoints)
-            lines.append(f"Selected breaks: {n_breaks}")
-            lines.append(
-                f"Estimated breakpoints: "
-                f"{self._format_compact_breakpoints(breakpoints)}"
+            lines.append(f"Number of breaks: {n_breaks}")
+            formatted_breakpoints = (
+                f"[{self._format_compact_breakpoints(breakpoints)}]"
+                if breakpoints
+                else "None"
             )
+            lines.append(f"Estimated breakpoints: {formatted_breakpoints}")
+
+        if breakpoints and self._get("_display_break_labels", True):
+            labels = _format_observation_labels(self._get("break_labels"))
+            if labels:
+                lines.append(
+                    "Breakpoint labels: " + ", ".join(str(label) for label in labels)
+                )
 
         # Only show types for accepted LR-test breaks, or QML estimates.
         reported_breakpoints = (
             breakpoints
-            if (not is_lr or (self._get("reject_null") is not None
-                              and bool(self._get("reject_null"))))
+            if (
+                not is_lr
+                or (
+                    self._get("reject_null") is not None
+                    and bool(self._get("reject_null"))
+                )
+            )
             else []
         )
         break_types = self._get("break_types")
@@ -364,8 +355,8 @@ class MultiBreakResults:
         Parameters
         ----------
         include_labels : bool, default=True
-            Whether to include original observation labels for reported and
-            candidate breakpoints when available.
+            Whether to include meaningful observation labels for reported and
+            candidate breakpoints. Default positional indices are omitted.
 
         Returns
         -------
@@ -373,17 +364,22 @@ class MultiBreakResults:
             Structured statistical report.
         """
         result = self._results.copy()
-        if not include_labels:
-            for key in ("break_label", "candidate_break_label", "break_labels", "candidate_break_labels"):
+        if not include_labels or not self._get("_display_break_labels", True):
+            for key in (
+                "break_label",
+                "candidate_break_label",
+                "break_labels",
+                "candidate_break_labels",
+            ):
                 result.pop(key, None)
         return deepcopy(U.format_multi_break_result_summary(result))
 
     def plot_ic_path(
-            self,
-            figsize: tuple[int, int] = (8, 4),
-            plot_loss: bool = True,
-            save_path: str | PathLike[str] | None = None,
-            show: bool = True
+        self,
+        figsize: tuple[int, int] = (8, 4),
+        plot_loss: bool = True,
+        save_path: str | PathLike[str] | None = None,
+        show: bool = True,
     ) -> tuple["Figure", "Axes"]:
         """Plot the saved joint-QML information-criterion path.
 
@@ -414,8 +410,13 @@ class MultiBreakResults:
             information-criterion path is unavailable.
         """
         if self._get("test_type") != "mqml_joint":
-            raise ValueError("plot_ic_path() requires a result from estimate_breaks_jointly().")
+            raise ValueError(
+                "plot_ic_path() requires a result from estimate_breaks_jointly()."
+            )
         return U.plot_ic_path(
-            result=self._results, figsize=figsize, plot_loss=plot_loss,
-            save_path=save_path, show=show,
+            result=self._results,
+            figsize=figsize,
+            plot_loss=plot_loss,
+            save_path=save_path,
+            show=show,
         )

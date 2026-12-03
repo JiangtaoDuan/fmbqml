@@ -42,7 +42,6 @@ def _validate_n_jobs(n_jobs):
     return int(n_jobs)
 
 
-
 def factor_product_deviations(F_hat: np.ndarray) -> np.ndarray:
     """Construct centered factor-product vectors for HAC estimation.
 
@@ -71,7 +70,9 @@ def factor_product_deviations(F_hat: np.ndarray) -> np.ndarray:
     return products.reshape(T, r * r, order="F")
 
 
-def factor_long_run_covariance(F_hat: np.ndarray, project_psd: bool = False) -> np.ndarray:
+def factor_long_run_covariance(
+    F_hat: np.ndarray, project_psd: bool = False
+) -> np.ndarray:
     """Estimate the HAC long-run covariance of factor-product deviations.
 
     Parameters
@@ -204,19 +205,12 @@ def simulate_single_sup_lr_critical_values(
         for j in range(j_min, j_max + 1):
             fraction = j / grid_size
             bridge = motion[:, j - 1].reshape(-1, 1) - fraction * terminal
-            statistic = (
-                bridge.T
-                @ omega
-                @ bridge
-                / (2 * fraction * (1 - fraction))
-            )
+            statistic = bridge.T @ omega @ bridge / (2 * fraction * (1 - fraction))
             values.append(float(statistic[0, 0]))
         return max(values)
 
     simulated = np.asarray(
-        Parallel(n_jobs=n_jobs)(
-            delayed(monte_carlo_iteration)(seed) for seed in seeds
-        ),
+        Parallel(n_jobs=n_jobs)(delayed(monte_carlo_iteration)(seed) for seed in seeds),
         dtype=float,
     )
     critical_values = _critical_values_from_simulated(
@@ -436,15 +430,12 @@ def joint_sup_lr_cv(
         return statistic
 
     simulated = np.asarray(
-        Parallel(n_jobs=n_jobs)(
-            delayed(monte_carlo_iteration)(seed) for seed in seeds
-        ),
+        Parallel(n_jobs=n_jobs)(delayed(monte_carlo_iteration)(seed) for seed in seeds),
         dtype=float,
     )
 
     critical_values = _critical_values_from_simulated(simulated, use_ceiling=True)
     return critical_values, simulated
-
 
 
 def select_critical_value(cv, alpha: float) -> float:
@@ -477,14 +468,11 @@ def select_critical_value(cv, alpha: float) -> float:
     alpha = float(alpha)
 
     if alpha not in alpha_map:
-        raise ValueError(
-            "alpha must be one of 0.10, 0.05, or 0.01."
-        )
+        raise ValueError("alpha must be one of 0.10, 0.05, or 0.01.")
 
     values = np.asarray(cv, dtype=float).reshape(-1)
 
     return float(values[alpha_map[alpha]])
-
 
 
 __all__ = [

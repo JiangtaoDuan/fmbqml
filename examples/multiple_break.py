@@ -12,8 +12,6 @@ Related paper section: Section 5.1.
 # Requires fmbqml and numpy.
 # Run: python examples/multiple_break.py
 
-from pathlib import Path
-
 import numpy as np
 
 from fmbqml import MultiBreakQML
@@ -23,9 +21,6 @@ from fmbqml.datasets import (
     sim_singular_indep,
 )
 
-FIGURE_DIR = Path(__file__).resolve().parent / "figures"
-FIGURE_DIR.mkdir(parents=True, exist_ok=True)
-
 print("\n" + "=" * 72)
 print("Multiple-break estimation and joint LR testing with fmbqml")
 print("=" * 72)
@@ -33,10 +28,13 @@ print("=" * 72)
 # 5.1. Generate the multiple-break panel
 print("\n[1/5] Generating the multiple-break panel...")
 
-rng=np.random.RandomState(42)
-X, breakpoints= sim_singular_indep(
-    n_samples=600, n_features=100, n_factors=3,
-    tau=[0.25, 0.50, 0.75], rho=0.7,
+rng = np.random.RandomState(42)
+X, breakpoints = sim_singular_indep(
+    n_samples=600,
+    n_features=100,
+    n_factors=3,
+    tau=[0.25, 0.50, 0.75],
+    rho=0.7,
     random_state=rng,
 )
 print(f"True breakpoints: {breakpoints} (number of breaks: {len(breakpoints)})")
@@ -96,9 +94,7 @@ print(joint_lr_result.summary())
 # Appendix B. Figure 5: Multiple-break IC and QML-loss profiles
 print("\n[5/5] Displaying the multiple-break diagnostic profiles...")
 
-path = FIGURE_DIR / "figure5_ic_path.png"
-joint_results.plot_ic_path(save_path=path, show=True)
-
+joint_results.plot_ic_path(show=True)
 
 
 # ---------------------------------------------------------------------
@@ -110,7 +106,7 @@ X_rot, rotational_breakpoints = sim_rotational(
     n_samples=600,
     n_features=100,
     n_factors=3,
-    tau=[1/3, 2/3],
+    tau=[1 / 3, 2 / 3],
     rho=0.7,
     noise_std=1.0,
     random_state=2025,
@@ -145,7 +141,7 @@ X_mixed, mixed_breakpoints = sim_mixed(
     n_samples=1200,
     n_features=100,
     n_factors=3,
-    tau=[1/3, 2/3],
+    tau=[1 / 3, 2 / 3],
     break_types=["singular", "rotational"],
     method="shift",
     rho=0.7,

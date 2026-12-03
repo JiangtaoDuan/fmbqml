@@ -12,13 +12,8 @@ Related paper section: Section 4.1.
 # Requires fmbqml and numpy.
 # Run: python examples/single_break.py
 
-from pathlib import Path
-
 from fmbqml import SingleBreakQML
 from fmbqml.datasets import sim_singular_shift
-
-FIGURE_DIR = Path(__file__).resolve().parent / "figures"
-FIGURE_DIR.mkdir(parents=True, exist_ok=True)
 
 print("\n" + "=" * 72)
 print("Single-break estimation and testing with fmbqml")
@@ -28,8 +23,12 @@ print("=" * 72)
 print("\n[1/7] Generating the single-break panel...")
 
 X, breakpoints = sim_singular_shift(
-    n_samples=300, n_features=100, n_factors=3,
-    tau=1/3, rho=0.5, random_state=2024,
+    n_samples=300,
+    n_features=100,
+    n_factors=3,
+    tau=1 / 3,
+    rho=0.5,
+    random_state=2024,
 )
 print(f"True breakpoints: {breakpoints} (number of breaks: {len(breakpoints)})")
 true_breakpoint = breakpoints[0]
@@ -77,8 +76,7 @@ print(lr_result.break_type)
 # 4.1. Figure 1: LR profile
 print("\n[3/7] Displaying the LR profile...")
 
-path = FIGURE_DIR / "figure1_lr_profile.png"
-lr_result.plot_lr_profile(true_break=true_breakpoint, save_path=path, show=True)
+lr_result.plot_lr_profile(true_break=true_breakpoint, show=True)
 
 # 4.1. Direct QML breakpoint estimation
 print("\n[4/7] Estimating the breakpoint directly using QML...")
@@ -91,8 +89,12 @@ print("\n[5/7] Constructing the no-break control panel...")
 
 # Reuse the seed to pair factors, initial loadings and errors with the break panel.
 X_null, null_breakpoints = sim_singular_shift(
-    n_samples=300, n_features=100, n_factors=3,
-    tau=None, rho=0.5, random_state=2024,
+    n_samples=300,
+    n_features=100,
+    n_factors=3,
+    tau=None,
+    rho=0.5,
+    random_state=2024,
 )
 
 # 4.1. Test the no-break control panel
@@ -115,17 +117,14 @@ print(null_result.summary())
 # Appendix A. Figure 3: QML objective profile for the single-break example
 print("\n[7/7] Displaying the appendix diagnostic profiles...")
 
-path = FIGURE_DIR / "figure3_qml_profile.png"
 qml_result.plot_qml_profile(
     true_break=true_breakpoint,
-    save_path=path,
     show=True,
 )
 
 # Appendix A. Figure 4: LR profile for the no-break control
 
-path = FIGURE_DIR / "figure4_no_break_lr_profile.png"
-null_result.plot_lr_profile(save_path=path, show=True)
+null_result.plot_lr_profile(show=True)
 
 # ---------------------------------------------------------------------
 # Additional example: Type 2 (rotational) single break
@@ -139,7 +138,7 @@ X_rot, rotational_breakpoints = sim_rotational(
     n_samples=600,
     n_features=100,
     n_factors=3,
-    tau=1/2,
+    tau=1 / 2,
     rho=0.5,
     noise_std=1.0,
     random_state=2025,

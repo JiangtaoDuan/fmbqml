@@ -34,18 +34,23 @@ def test_partition_matches_brute_force_for_two_segments():
     score = rng.normal(size=(10, 10))
     for maximize in (False, True):
         optimum, breaks = optimize_additive_partition(score, 2, 2, maximize)
-        alternatives = [(float(score[0, j] + score[j, 9]), j)
-                        for j in range(2, 8)]
+        alternatives = [(float(score[0, j] + score[j, 9]), j) for j in range(2, 8)]
         brute = max(alternatives) if maximize else min(alternatives)
         assert optimum == pytest.approx(brute[0])
         assert breaks == [brute[1]]
 
 
-@pytest.mark.parametrize("field,value", [
-    ("n_segments", True), ("min_length", np.bool_(True)),
-    ("n_segments", 1.5), ("min_length", 1.5),
-    ("n_segments", "2"), ("min_length", None),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("n_segments", True),
+        ("min_length", np.bool_(True)),
+        ("n_segments", 1.5),
+        ("min_length", 1.5),
+        ("n_segments", "2"),
+        ("min_length", None),
+    ],
+)
 def test_partition_rejects_non_integral_segment_options(field, value):
     kwargs = {"n_segments": 2, "min_length": 1}
     kwargs[field] = value
@@ -53,10 +58,15 @@ def test_partition_rejects_non_integral_segment_options(field, value):
         optimize_additive_partition(np.zeros((7, 7)), **kwargs)
 
 
-@pytest.mark.parametrize("field,value", [
-    ("n_segments", 0), ("min_length", 0),
-    ("n_segments", -2), ("min_length", -1),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("n_segments", 0),
+        ("min_length", 0),
+        ("n_segments", -2),
+        ("min_length", -1),
+    ],
+)
 def test_partition_rejects_nonpositive_segment_options(field, value):
     kwargs = {"n_segments": 2, "min_length": 1}
     kwargs[field] = value
@@ -66,9 +76,11 @@ def test_partition_rejects_nonpositive_segment_options(field, value):
 
 def test_partition_accepts_numpy_integer_parameters():
     optimum, breakpoints = optimize_additive_partition(
-        np.zeros((7, 7)), np.int64(2), np.int64(2))
+        np.zeros((7, 7)), np.int64(2), np.int64(2)
+    )
     assert optimum == 0
     assert len(breakpoints) == 1
+
 
 def test_calculate_break_range_function():
     t_min, t_max = calculate_break_range(T=200, trim_ratio=0.1)
@@ -81,6 +93,7 @@ def test_compute_min_segment_length_function():
     assert compute_min_segment_length(100, 0.1) == 10
     assert compute_min_segment_length(200, 0.05) == 10
     assert compute_min_segment_length(101, 0.1) == 11
+
 
 def test_safe_logdet_cholesky_matches_unregularized_spd():
     matrix = np.array([[2.0, 0.3], [0.3, 0.6]])

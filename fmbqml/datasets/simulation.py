@@ -1,4 +1,3 @@
-
 """Simple data generators for high-dimensional factor models with breaks."""
 
 import itertools
@@ -37,9 +36,7 @@ def _get_rng(random_state):
 
 def _stationary_factors(n_samples, n_factors, rho, rng):
     """Generate stationary Gaussian AR(1) factors."""
-    innovations = rng.normal(
-        0.0, np.sqrt(1.0 - rho**2), size=(n_samples, n_factors)
-    )
+    innovations = rng.normal(0.0, np.sqrt(1.0 - rho**2), size=(n_samples, n_factors))
     factors = np.zeros((n_samples, n_factors))
     factors[0] = rng.normal(0.0, 1.0, size=n_factors)
     for t in range(1, n_samples):
@@ -82,6 +79,7 @@ def _assemble_data(factors, loadings, errors, boundaries):
 # ---------------------------------------------------------------------
 # 1. Singular loading changes
 # ---------------------------------------------------------------------
+
 
 def _simulate_singular(
     n_samples=300,
@@ -177,8 +175,7 @@ def _simulate_singular(
         first_loading = rng.normal(0.0, 1.0, size=(N, r))
         # Draw one shift even without a break to preserve paired controls.
         shifts = [
-            rng.normal(0.0, shift_std, size=(N, r))
-            for _ in range(max(1, n_breaks))
+            rng.normal(0.0, shift_std, size=(N, r)) for _ in range(max(1, n_breaks))
         ]
 
         errors = _draw_errors(rng, T, N, noise_std, np.sqrt(r))
@@ -193,13 +190,13 @@ def _simulate_singular(
         # Draw errors before independent regime-specific loadings.
         errors = _draw_errors(rng, T, N, noise_std, 1.0, standard_default=True)
         loadings = [
-            rng.normal(scale=np.sqrt(1.0 / r), size=(N, r))
-            for _ in range(n_breaks + 1)
+            rng.normal(scale=np.sqrt(1.0 / r), size=(N, r)) for _ in range(n_breaks + 1)
         ]
 
     # Assemble each regime's observations using its loading matrix.
     X = _assemble_data(factors, loadings, errors, boundaries)
     return X, boundaries[1:-1]
+
 
 def sim_singular_shift(
     n_samples=300,
@@ -241,8 +238,15 @@ def sim_singular_shift(
         True break positions, excluding the sample endpoint.
     """
     return _simulate_singular(
-        n_samples, n_features, n_factors, tau=tau, method="shift", rho=rho,
-        shift_std=shift_std, noise_std=noise_std, random_state=random_state,
+        n_samples,
+        n_features,
+        n_factors,
+        tau=tau,
+        method="shift",
+        rho=rho,
+        shift_std=shift_std,
+        noise_std=noise_std,
+        random_state=random_state,
     )
 
 
@@ -288,16 +292,22 @@ def sim_singular_indep(
         True break positions, excluding the sample endpoint.
     """
     return _simulate_singular(
-        n_samples, n_features, n_factors, tau=tau, method="independent",
-        rho=rho, shift_std=1.0, noise_std=noise_std,
+        n_samples,
+        n_features,
+        n_factors,
+        tau=tau,
+        method="independent",
+        rho=rho,
+        shift_std=1.0,
+        noise_std=noise_std,
         random_state=random_state,
     )
-
 
 
 # ---------------------------------------------------------------------
 # 2. Rotational loading changes
 # ---------------------------------------------------------------------
+
 
 def sim_rotational(
     n_samples=300,
@@ -396,6 +406,7 @@ def sim_rotational(
 # ---------------------------------------------------------------------
 # 3. Mixed loading changes
 # ---------------------------------------------------------------------
+
 
 def sim_mixed(
     n_samples=300,

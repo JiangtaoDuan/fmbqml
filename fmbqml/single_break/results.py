@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 
 import fmbqml.utils as U
+from fmbqml.utils.formatting import _format_observation_label
+from fmbqml.utils.result_formatting import compact_header, compact_lr_lines
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -101,7 +103,11 @@ class SingleBreakResults:
 
     @property
     def candidate_breakpoint(self) -> int | None:
-        """LR-profile maximizing location, regardless of the test decision."""
+        """Candidate breakpoint location.
+
+        For an LR test, this is the profile maximizer regardless of the test
+        decision. For direct QML estimation, it is the estimated breakpoint.
+        """
         return self._get("candidate_breakpoint")
 
     @property
@@ -125,8 +131,9 @@ class SingleBreakResults:
         breaks, values = self._get("candidate_breaks"), self._get("lr_profile")
         if breaks is None or values is None:
             return None
-        return pd.DataFrame({"candidate_break": deepcopy(breaks),
-                             "lr_statistic": deepcopy(values)})
+        return pd.DataFrame(
+            {"candidate_break": deepcopy(breaks), "lr_statistic": deepcopy(values)}
+        )
 
     @property
     def qml_profile(self) -> pd.DataFrame | None:
@@ -134,8 +141,9 @@ class SingleBreakResults:
         breaks, values = self._get("candidate_breaks"), self._get("qml_profile")
         if breaks is None or values is None:
             return None
-        return pd.DataFrame({"candidate_break": deepcopy(breaks),
-                             "qml_objective": deepcopy(values)})
+        return pd.DataFrame(
+            {"candidate_break": deepcopy(breaks), "qml_objective": deepcopy(values)}
+        )
 
     @property
     def candidate_breaks(self) -> np.ndarray | None:
@@ -144,51 +152,39 @@ class SingleBreakResults:
 
     @property
     def break_label(self) -> Any:
-        """Original observation label for the accepted/estimated breakpoint."""
+        """Original observation label for the accepted/estimated breakpoint.
+
+        For DataFrame input, this includes labels from a default RangeIndex.
+        Default positional indices are omitted from formatted output. Returns
+        None when no observation label is available.
+        """
         return deepcopy(self._get("break_label"))
 
     @property
     def candidate_break_label(self) -> Any:
-        """Original observation label for the LR-profile candidate breakpoint."""
-        return deepcopy(self._get("candidate_break_label"))
+        """Original observation label for the candidate breakpoint.
 
-    @staticmethod
-    def _format_compact_value(value: Any, digits: int = 4) -> str:
-        """Format a scalar for the compact string representation."""
-        if value is None:
-            return "N/A"
-        try:
-            number = float(value)
-        except (TypeError, ValueError):
-            return str(value)
-        if pd.isna(number):
-            return "N/A"
-        return f"{number:.{digits}f}"
+        For DataFrame input, this includes labels from a default RangeIndex.
+        Default positional indices are omitted from formatted output. Returns
+        None when no observation label is available.
+        """
+        return deepcopy(self._get("candidate_break_label"))
 
     def _compact_text(self) -> str:
         """Return a concise overview; use ``summary()`` for the full report."""
         is_lr = self._get("test_type") == "lr_test"
         title = (
             "SingleBreakQML LR Test"
-            if is_lr else "SingleBreakQML Breakpoint Estimation"
+            if is_lr
+            else "SingleBreakQML Breakpoint Estimation"
         )
-        lines = [title, "-" * len(title)]
-
-        T, N = self._get("T"), self._get("N")
-        if T is not None or N is not None:
-            lines.append(
-                f"Sample size: T = {T if T is not None else 'N/A'}, "
-                f"N = {N if N is not None else 'N/A'}"
-            )
-
-        n_factors = self._get("estimated_factors")
-        criterion = self._get("factor_criterion")
-        if n_factors is not None:
-            factor_text = f"Estimated factors: {n_factors}"
-            if criterion is not None:
-                criterion = U.CRITERION_NAMES.get(criterion, criterion)
-                factor_text += f" ({criterion})"
-            lines.append(factor_text)
+        lines = compact_header(
+            title,
+            self._get("T"),
+            self._get("N"),
+            self._get("estimated_factors"),
+            self._get("factor_criterion"),
+        )
 
         if is_lr:
             # Match the multiple-break output: model details, test results,
@@ -196,34 +192,15 @@ class SingleBreakResults:
             if len(lines) > 2:
                 lines.append("")
 
-            lines.append(
-                f"LR statistic: "
-                f"{self._format_compact_value(self._get('test_statistic'))}"
-            )
-
-            alpha = self._get("significance_level", self._get("alpha"))
-            critical = self._get("critical_value")
-            if alpha is not None:
-                try:
-                    alpha_text = f"{float(alpha) * 100:g}%"
-                except (TypeError, ValueError):
-                    alpha_text = str(alpha)
-                lines.append(
-                    f"Critical value ({alpha_text}): "
-                    f"{self._format_compact_value(critical)}"
-                )
-            elif critical is not None:
-                lines.append(
-                    f"Critical value: {self._format_compact_value(critical)}"
-                )
-
             reject = self._get("reject_null")
-            decision = (
-                "Not available" if reject is None
-                else "Reject H0" if bool(reject)
-                else "Do not reject H0"
+            lines.extend(
+                compact_lr_lines(
+                    self._get("test_statistic"),
+                    self._get("critical_value"),
+                    self._get("significance_level", self._get("alpha")),
+                    reject,
+                )
             )
-            lines.append(f"Decision: {decision}")
 
             # Compact output reports accepted breakpoints only. Candidate
             # locations under H1 remain available in summary(); when H0 is
@@ -251,17 +228,23 @@ class SingleBreakResults:
                 f"{breakpoint if breakpoint is not None else 'None'}"
             )
 
+        if breakpoint is not None and self._get("_display_break_labels", True):
+            label = _format_observation_label(self._get("break_label"))
+            if label is not None:
+                lines.append(f"Breakpoint label: {label}")
+
         # Classification is available only for an accepted LR-test break,
         # or for a breakpoint returned by the standalone QML estimator.
-        show_break_type = (
-            not is_lr or (self._get("reject_null") is not None
-                          and bool(self._get("reject_null")))
+        show_break_type = not is_lr or (
+            self._get("reject_null") is not None and bool(self._get("reject_null"))
         )
         if breakpoint is not None and show_break_type:
             break_type = self._get("break_type")
             if break_type is None:
                 break_types = self._get("break_types")
-                if isinstance(break_types, (list, tuple, np.ndarray)) and len(break_types):
+                if isinstance(break_types, (list, tuple, np.ndarray)) and len(
+                    break_types
+                ):
                     break_type = break_types[0]
             if break_type:
                 lines.append(f"Breakpoint type: {break_type}")
@@ -297,8 +280,8 @@ class SingleBreakResults:
         Parameters
         ----------
         include_labels : bool, default=True
-            Whether to include original observation labels for reported and
-            candidate breakpoints when available.
+            Whether to include meaningful observation labels for reported and
+            candidate breakpoints. Default positional indices are omitted.
 
         Returns
         -------
@@ -306,17 +289,22 @@ class SingleBreakResults:
             Structured statistical report.
         """
         result = self._results.copy()
-        if not include_labels:
-            for key in ("break_label", "candidate_break_label", "break_labels", "candidate_break_labels"):
+        if not include_labels or not self._get("_display_break_labels", True):
+            for key in (
+                "break_label",
+                "candidate_break_label",
+                "break_labels",
+                "candidate_break_labels",
+            ):
                 result.pop(key, None)
         return deepcopy(U.format_single_break_result_summary(result))
 
     def plot_lr_profile(
-            self,
-            true_break: int | None = None,
-            figsize: tuple[int, int] = (8, 4),
-            save_path: str | PathLike[str] | None = None,
-            show: bool = True
+        self,
+        true_break: int | None = None,
+        figsize: tuple[int, int] = (8, 4),
+        save_path: str | PathLike[str] | None = None,
+        show: bool = True,
     ) -> tuple["Figure", "Axes"]:
         """Plot the stored single-break LR profile without recomputation.
 
@@ -350,16 +338,19 @@ class SingleBreakResults:
         if self._get("test_type") != "lr_test":
             raise ValueError("plot_lr_profile() requires a result from lr_test().")
         return U.plot_lr_profile(
-            result=self._results, true_break=true_break, figsize=figsize,
-            save_path=save_path, show=show,
+            result=self._results,
+            true_break=true_break,
+            figsize=figsize,
+            save_path=save_path,
+            show=show,
         )
 
     def plot_qml_profile(
-            self,
-            true_break: int | None = None,
-            figsize: tuple[int, int] = (8, 4),
-            save_path: str | PathLike[str] | None = None,
-            show: bool = True
+        self,
+        true_break: int | None = None,
+        figsize: tuple[int, int] = (8, 4),
+        save_path: str | PathLike[str] | None = None,
+        show: bool = True,
     ) -> tuple["Figure", "Axes"]:
         """Plot the saved QML objective profile without re-estimation.
 
@@ -392,6 +383,9 @@ class SingleBreakResults:
         if self._get("test_type") not in {"lr_test", "estimate_breakpoint"}:
             raise ValueError("plot_qml_profile() requires a single-break result.")
         return U.plot_qml_profile(
-            result=self._results, true_break=true_break, figsize=figsize,
-            save_path=save_path, show=show,
+            result=self._results,
+            true_break=true_break,
+            figsize=figsize,
+            save_path=save_path,
+            show=show,
         )
