@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-import fmbqml
+import fmbqml  # noqa: E402
 
 project = "fmbqml"
 author = "Liting Chen, Jiangtao Duan, and Xu Han"

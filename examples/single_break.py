@@ -13,7 +13,7 @@ Related paper section: Section 4.1.
 # Run: python examples/single_break.py
 
 from fmbqml import SingleBreakQML
-from fmbqml.datasets import sim_singular_shift
+from fmbqml.datasets import sim_rotational, sim_singular_shift
 
 print("\n" + "=" * 72)
 print("Single-break estimation and testing with fmbqml")
@@ -131,8 +131,6 @@ null_result.plot_lr_profile(show=True)
 # ---------------------------------------------------------------------
 print("\nAdditional example: single rotational break")
 print("Generating a panel with one rotational loading change...")
-
-from fmbqml.datasets import sim_rotational
 
 X_rot, rotational_breakpoints = sim_rotational(
     n_samples=600,

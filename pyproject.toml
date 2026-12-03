@@ -54,6 +54,9 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = "--strict-markers"
 
+[tool.ruff.lint]
+extend-select = ["E402"]
+
 [project.optional-dependencies]
 test = [
     "pytest>=7.0",

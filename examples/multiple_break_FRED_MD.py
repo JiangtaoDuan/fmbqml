@@ -24,7 +24,7 @@ source_root = Path(__file__).resolve().parent.parent
 if (source_root / "fmbqml" / "__init__.py").is_file():
     sys.path.insert(0, str(source_root))
 
-from fmbqml import MultiBreakQML
+from fmbqml import MultiBreakQML  # noqa: E402
 
 print("\n" + "=" * 72)
 print("FRED-MD empirical application with fmbqml")
@@ -67,9 +67,9 @@ PROJECT_ROOT = find_replication_root()
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from fred_md.factors_em import factors_em
-from fred_md.prepare_missing import prepare_missing
-from fred_md.remove_outliers import remove_outliers
+from fred_md.factors_em import factors_em  # noqa: E402
+from fred_md.prepare_missing import prepare_missing  # noqa: E402
+from fred_md.remove_outliers import remove_outliers  # noqa: E402
 
 # 5.5. Prepare the FRED-MD November 2025 vintage
 print("\n[1/5] Loading and preprocessing the November 2025 FRED-MD vintage...")
