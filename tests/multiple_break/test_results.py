@@ -286,6 +286,63 @@ def test_ic_path_table_rounds_display_without_changing_values():
     assert pd.isna(result.ic_path.loc[2, "IC"])
 
 
+def test_ic_path_table_aligns_columns_and_breakpoint_lists():
+    result = MultiBreakResults(
+        {
+            "test_type": "mqml_joint",
+            "ic_path": [
+                {"m": 0, "IC": 0.0, "loss": 0.0, "estimated_breakpoints": []},
+                {
+                    "m": 1,
+                    "IC": -555.2476,
+                    "loss": -1018.9409,
+                    "estimated_breakpoints": [556],
+                },
+                {
+                    "m": 2,
+                    "IC": -533.4126,
+                    "loss": -1460.7992,
+                    "estimated_breakpoints": [554, 732],
+                },
+            ],
+        }
+    )
+    assert str(result.format_ic_path_table()) == (
+        "m IC        Loss       Estimated breakpoints\n"
+        "0 0.0000    0.0000     []\n"
+        "1 -555.2476 -1018.9409 [556]\n"
+        "2 -533.4126 -1460.7992 [554, 732]"
+    )
+
+
+def test_ic_path_table_wraps_long_breakpoint_lists_at_column_start():
+    breakpoints = list(range(100, 260, 5))
+    result = MultiBreakResults(
+        {
+            "test_type": "mqml_joint",
+            "ic_path": [
+                {"m": 0, "IC": 0.0, "loss": 0.0, "estimated_breakpoints": []},
+                {
+                    "m": len(breakpoints),
+                    "IC": -555.2476,
+                    "loss": -1018.9409,
+                    "estimated_breakpoints": breakpoints,
+                },
+            ],
+        }
+    )
+    lines = str(result.format_ic_path_table()).splitlines()
+    breakpoint_column = lines[0].index("Estimated breakpoints")
+    assert len(lines) > 3
+    assert all(len(line) <= 85 for line in lines)
+    assert lines[1][breakpoint_column:] == "[]"
+    assert lines[2][breakpoint_column:].startswith("[")
+    assert all(line.startswith(" " * breakpoint_column) for line in lines[3:])
+    wrapped_list = " ".join(line[breakpoint_column:].strip() for line in lines[2:])
+    assert wrapped_list == str(breakpoints)
+    assert result.ic_path.loc[1, "estimated_breakpoints"] == breakpoints
+
+
 def test_plot_ic_path_uses_original_values():
     import matplotlib.pyplot as plt
 

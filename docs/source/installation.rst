@@ -24,6 +24,10 @@ project directory:
 
    python -m pip install .
 
+The source distribution excludes the repository's ``examples`` and ``docs``
+directories. Obtain a repository checkout to run the standalone examples or
+build the documentation locally.
+
 For development, install the source in editable mode with the test, lint,
 packaging, and documentation tools:
 

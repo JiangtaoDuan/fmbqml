@@ -1,5 +1,6 @@
 """Result object for multiple_break QML."""
 
+import textwrap
 from copy import deepcopy
 from os import PathLike
 from typing import TYPE_CHECKING, Any
@@ -171,19 +172,54 @@ class MultiBreakResults:
         if table is None or table.empty:
             return U.DisplayText("No information-criterion path available.")
 
-        def format_value(value):
-            text = f"{value:.4f}"
-            return "0.0000" if text == "-0.0000" else text
+        headings = {"loss": "Loss", "estimated_breakpoints": "Estimated breakpoints"}
 
-        formatters = {
-            key: format_value for key in ("IC", "loss") if key in table.columns
-        }
-        display_table = table.rename(
-            columns={"estimated_breakpoints": "Estimated breakpoints"}
-        )
-        return U.DisplayText(
-            display_table.to_string(index=False, formatters=formatters)
-        )
+        def format_value(column, value):
+            if column in ("IC", "loss"):
+                if pd.isna(value):
+                    return "NaN"
+                text = f"{value:.4f}"
+                return "0.0000" if text == "-0.0000" else text
+            return str(value)
+
+        columns = list(table.columns)
+        headers = [headings.get(column, column) for column in columns]
+        rows = [
+            [format_value(column, value) for column, value in zip(columns, row)]
+            for row in table.itertuples(index=False, name=None)
+        ]
+        widths = [
+            max(len(header), *(len(row[i]) for row in rows))
+            for i, header in enumerate(headers)
+        ]
+
+        def format_row(values):
+            return " ".join(
+                value.ljust(width) for value, width in zip(values, widths)
+            ).rstrip()
+
+        header = format_row(headers)
+        if columns[-1] == "estimated_breakpoints":
+            formatted_rows = []
+            for row in rows:
+                prefix = " ".join(
+                    value.ljust(width) for value, width in zip(row[:-1], widths[:-1])
+                )
+                if prefix:
+                    prefix += " "
+                formatted_rows.append(
+                    textwrap.fill(
+                        row[-1],
+                        width=max(85, len(prefix) + 1),
+                        initial_indent=prefix,
+                        subsequent_indent=" " * len(prefix),
+                        break_long_words=False,
+                        break_on_hyphens=False,
+                    )
+                )
+        else:
+            formatted_rows = [format_row(row) for row in rows]
+        return U.DisplayText("\n".join([header, *formatted_rows]))
 
     @property
     def break_labels(self) -> Any:

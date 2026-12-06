@@ -45,8 +45,7 @@ Advanced usage
 
 Explore the sections below for :ref:`single-break analysis <tutorial-single>`,
 :ref:`multiple-break analysis <tutorial-multiple>`,
-:ref:`data generation <tutorial-data>`, and
-:ref:`the FRED-MD applied example <tutorial-fred>`. The :doc:`api`
+:ref:`data generation <tutorial-data>`. The :doc:`api`
 describes the available parameters and methods.
 
 .. _tutorial-single:
@@ -313,8 +312,9 @@ information-criterion values used for model comparison.
 
 ``format_ic_path_table()`` also displays as a table when evaluated directly
 in an interactive session. It formats ``IC`` and ``loss`` to four decimal
-places. The public ``ic_path`` is an independent copy that retains the stored
-numerical values and missing values without rounding.
+places and left-aligns each column. Long breakpoint lists wrap onto continuation
+lines aligned with the breakpoint column. The public ``ic_path`` is an independent
+copy that retains the stored numerical values and missing values without rounding.
 
 The plot is based on the stored estimation path and does not rerun the
 optimization. The standalone ``examples/multiple_break.py`` script displays
@@ -574,85 +574,3 @@ Each generator returns ``(X, breakpoints)``:
   endpoint and using one-based observation indexing.
 
 The number of breaks is ``len(breakpoints)``.
-
-.. _tutorial-fred:
-
-FRED-MD applied example
-~~~~~~~~~~~~~~~~~~~~~~~
-
-This tutorial describes how to apply ``MultiBreakQML`` to the FRED-MD
-monthly macroeconomic panel. This example uses the November 2025 vintage of
-the FRED-MD dataset and the preprocessing routines provided in the project
-examples.
-
-Data and preprocessing
-^^^^^^^^^^^^^^^^^^^^^^
-
-The FRED-MD example performs the following steps:
-
-1. Load the fixed FRED-MD vintage and extract the series transformation codes.
-2. Apply the transformations specified by those codes.
-3. Remove the initial observations lost through differencing.
-4. Treat outliers in the transformed panel.
-5. Impute missing observations using the EM-based procedure.
-6. Standardize each series and attach monthly date labels.
-
-The preprocessing routines and fixed data vintage are available in the
-project's ``examples/fred_md`` directory; they are not part of the installed
-``fmbqml`` runtime package. The code below illustrates the estimation stage
-and assumes that the preprocessing steps have already produced the panel.
-
-For a complete, directly runnable example that loads the included data,
-performs all preprocessing steps, and estimates the multiple-break model,
-see ``examples/multiple_break_fred_md.py`` in the project source tree. Run
-the script from the project root with:
-
-.. code-block:: console
-
-   python examples/multiple_break_fred_md.py
-
-This standalone example also contains the additional empirical analyses
-reported in the paper.
-
-Fit the multiple-break model
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-After preprocessing, the data are represented as a pandas DataFrame whose
-rows are monthly observations and whose index contains the corresponding
-date labels. The model can then be initialized and estimated as follows:
-
-.. code-block:: python
-
-   import pandas as pd
-   from fmbqml import MultiBreakQML
-
-   # `standardized_data` and `calendar_labels` are produced by the
-   # FRED-MD preprocessing steps described above.
-   qml_panel = pd.DataFrame(
-       standardized_data,
-       index=calendar_labels,
-   )
-
-   min_segment_length, max_breaks, max_factors = 20, 5, 8
-
-   model = MultiBreakQML(
-       qml_panel,
-       max_break=max_breaks,
-       max_factors=max_factors,
-       factor_criterion="IC2",
-       trim_ratio=min_segment_length / len(qml_panel),
-   )
-
-   result = model.estimate_breaks_jointly(
-       min_break=0,
-       classify=True,
-   )
-
-   print(result.summary())
-   print(result.ic_path)
-   fig, ax = result.plot_ic_path(show=True)
-
-When a DataFrame is supplied, its row index is preserved. The result object
-can therefore report the original date labels corresponding to the estimated
-integer breakpoint positions, where labels are available.
-
