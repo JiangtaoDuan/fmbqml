@@ -37,14 +37,9 @@ def simulate_brownian_motion(t, n, dim, rng=None):
     if grid_points < 1:
         raise ValueError("The requested time grid has no simulation points.")
 
-    path = np.zeros((dim, grid_points))
-
-    path[:, 0] = rng.standard_normal(dim) / np.sqrt(n)
-
-    for step in range(1, grid_points):
-        path[:, step] = path[:, step - 1] + rng.standard_normal(dim) / np.sqrt(n)
-
-    return path
+    # Preserve the original order of random increments.
+    increments = rng.standard_normal((grid_points, dim)) / np.sqrt(n)
+    return np.cumsum(increments, axis=0).T
 
 
 __all__ = ["simulate_brownian_motion"]

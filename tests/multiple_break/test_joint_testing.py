@@ -3,11 +3,34 @@
 import numpy as np
 import pytest
 
+import fmbqml.multiple_break.joint_testing as joint_module
 import fmbqml.multiple_break.model as mqml_module
 from fmbqml import MultiBreakQML, MultiBreakResults
 from fmbqml.multiple_break.joint_testing import _normalize_factors
 
 from ._helpers import generate_panel_data, make_fake_ic_path, normalized_factors
+
+
+def test_joint_test_trim_handles_near_integer_products(monkeypatch):
+    captured = {}
+
+    def fake_find(factors, size, min_length, n_breaks):
+        captured["min_length"] = min_length
+        return 0.0, np.array([50])
+
+    monkeypatch.setattr(joint_module, "find_min_qml", fake_find)
+    monkeypatch.setattr(joint_module, "factor_long_run_covariance", lambda _: np.eye(1))
+    monkeypatch.setattr(
+        joint_module,
+        "joint_sup_lr_cv",
+        lambda *args, **kwargs: (np.ones(3), np.ones(1)),
+    )
+    factors = np.random.default_rng(7).normal(size=(100, 1))
+    result = joint_module._run_joint_sup_lr(
+        factors, 1, trim_ratio=0.20000000000000004, n_sim=1, grid_size=100, n_jobs=1
+    )
+    assert captured["min_length"] == 20
+    assert result["min_segment_length"] == 20
 
 
 def test_joint_methods_use_object_trim_ratio_by_default(monkeypatch):

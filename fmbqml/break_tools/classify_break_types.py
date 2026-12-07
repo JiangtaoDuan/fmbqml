@@ -412,6 +412,7 @@ def classify_break_types(
                     f"merged search grid=[{r_lower},{r_upper}]." + condition_extra
                 )
             else:
+                # Defensive check for an unexpected violation of the rank constraint.
                 break_type = "Unknown (invalid rank relation)"
                 condition = (
                     f"Estimated r_j,j+1 ({r_j_j1}) < "

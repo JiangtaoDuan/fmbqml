@@ -66,5 +66,5 @@ def test_joint_lr_and_simulated_critical_values_against_reference():
         grid_size=60,
         random_state=19,
     )
-    np.testing.assert_allclose(cv, [1.5717881900938602] * 3, rtol=1e-9, atol=1e-10)
+    np.testing.assert_allclose(cv, [1.626815615941897] * 3, rtol=1e-9, atol=1e-10)
     assert simulated[0] == pytest.approx(0.4157258398890229, abs=1e-10)

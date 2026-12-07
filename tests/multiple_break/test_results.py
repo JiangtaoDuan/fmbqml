@@ -12,6 +12,28 @@ from fmbqml import MultiBreakQML, MultiBreakResults
 from ._helpers import generate_panel_data, make_fake_ic_path
 
 
+def test_missing_breakpoint_labels_keep_their_positions_in_display():
+    result = MultiBreakResults(
+        {
+            "test_type": "mqml_joint",
+            "n_breaks": 4,
+            "breakpoints": [2, 4, 6, 8],
+            "break_labels": ["A", " ", pd.NA, "C"],
+        }
+    )
+    assert "Breakpoint labels: A, None, None, C" in str(result)
+    assert "['A', None, None, 'C']" in str(result.summary())
+    assert result.break_labels == ["A", " ", pd.NA, "C"]
+
+
+def test_all_missing_breakpoint_labels_are_not_displayed():
+    result = MultiBreakResults(
+        {"test_type": "mqml_joint", "breakpoints": [2, 4], "break_labels": [None, " "]}
+    )
+    assert "Breakpoint labels:" not in str(result)
+    assert "Breakpoint labels:" not in str(result.summary())
+
+
 def test_summary_wraps_long_breakpoint_fields():
     breakpoints = [119, 287, 592, 613, 732, 810, 925, 1032, 1145, 1260, 1380, 1492]
     labels = [f"{year}-01" for year in range(2000, 2012)]

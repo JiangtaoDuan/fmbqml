@@ -17,6 +17,8 @@ multiple-break test estimates the HAC matrix itself and passes it to
 optional positive-semidefinite projection.
 """
 
+import logging
+import warnings
 from numbers import Integral, Real
 
 import numpy as np
@@ -24,7 +26,10 @@ from joblib import Parallel, delayed
 
 from fmbqml.statistical_tools.brownian import simulate_brownian_motion
 from fmbqml.statistical_tools.hac import hac_newey_west_94
+from fmbqml.utils.breakpoint_utils import ceil_fraction
 from fmbqml.utils.partition import optimize_additive_partition
+
+_logger = logging.getLogger(__name__)
 
 DEFAULT_CRITICAL_LEVELS = (0.90, 0.95, 0.99)
 _SINGLE_LR_GRID_SIZE = 2000
@@ -126,18 +131,13 @@ def _validate_n_sim(n_sim: int) -> int:
 def _critical_values_from_simulated(
     simulated: np.ndarray,
     levels=DEFAULT_CRITICAL_LEVELS,
-    use_ceiling: bool = True,
 ) -> np.ndarray:
-    """Select empirical order statistics at the requested probability levels.
-
-    ``use_ceiling`` chooses ceiling or truncation for the one-based rank;
-    ranks below one are clamped to the smallest simulated statistic.
-    """
+    """Select empirical order statistics using the ceiling rank rule."""
     ordered = np.sort(np.asarray(simulated, dtype=float))
     n_sim = len(ordered)
     indices = []
     for level in levels:
-        raw_index = np.ceil(level * n_sim) if use_ceiling else int(level * n_sim)
+        raw_index = np.ceil(level * n_sim)
         indices.append(max(0, int(raw_index) - 1))
     return ordered[indices]
 
@@ -193,30 +193,24 @@ def simulate_single_sup_lr_critical_values(
         dtype=np.uint32,
     ).tolist()
 
-    h_grid = int(np.ceil(grid_size * trim_ratio))
+    h_grid = ceil_fraction(grid_size, trim_ratio)
     j_min = h_grid
     j_max = grid_size - h_grid
+    fractions = np.arange(j_min, j_max + 1) / grid_size
 
     def monte_carlo_iteration(seed):
         rng = np.random.default_rng(int(seed))
         motion = simulate_brownian_motion(1, grid_size, dimension, rng=rng)
-        terminal = motion[:, grid_size - 1].reshape(-1, 1)
-        values = []
-        for j in range(j_min, j_max + 1):
-            fraction = j / grid_size
-            bridge = motion[:, j - 1].reshape(-1, 1) - fraction * terminal
-            statistic = bridge.T @ omega @ bridge / (2 * fraction * (1 - fraction))
-            values.append(float(statistic[0, 0]))
-        return max(values)
+        terminal = motion[:, grid_size - 1]
+        bridges = motion[:, j_min - 1 : j_max] - np.outer(terminal, fractions)
+        quadratic = np.einsum("ij,ik,kj->j", bridges, omega, bridges, optimize=True)
+        return float(np.max(quadratic / (2 * fractions * (1 - fractions))))
 
     simulated = np.asarray(
         Parallel(n_jobs=n_jobs)(delayed(monte_carlo_iteration)(seed) for seed in seeds),
         dtype=float,
     )
-    critical_values = _critical_values_from_simulated(
-        simulated,
-        use_ceiling=False,
-    )
+    critical_values = _critical_values_from_simulated(simulated)
     return critical_values, simulated
 
 
@@ -248,8 +242,8 @@ def critical_value_lr_hac_m(
     random_state : int or None, default=None
         Seed for reproducible simulation.
     debug : bool, default=False
-        If True, print HAC eigenvalue diagnostics and the simulated critical
-        values.
+        Deprecated and ignored. HAC eigenvalue diagnostics and the simulated
+        critical values are logged at DEBUG level under ``fmbqml``.
     n_jobs : int, default=-1
         Number of parallel workers in the Monte Carlo simulation.
 
@@ -273,12 +267,23 @@ def critical_value_lr_hac_m(
     omega_hat = factor_long_run_covariance(F_hat)
 
     if debug:
+        warnings.warn(
+            "debug is deprecated and has no effect; diagnostics are emitted "
+            "through the 'fmbqml' logger at DEBUG level, e.g. "
+            "logging.getLogger('fmbqml').setLevel(logging.DEBUG).",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+
+    if _logger.isEnabledFor(logging.DEBUG):
         eig_omega = np.linalg.eigvalsh(omega_hat)
-        print("Omega_hat eigenvalues:")
-        print(eig_omega)
-        print("Omega_hat min eigenvalue:", np.min(eig_omega))
-        print("Omega_hat max eigenvalue:", np.max(eig_omega))
-        print("Omega_hat trace:", np.trace(omega_hat))
+        _logger.debug("Omega_hat eigenvalues: %s", eig_omega)
+        _logger.debug(
+            "Omega_hat min eigenvalue %.6g, max eigenvalue %.6g, trace %.6g",
+            np.min(eig_omega),
+            np.max(eig_omega),
+            np.trace(omega_hat),
+        )
 
     critical_values, _ = simulate_single_sup_lr_critical_values(
         omega_hat,
@@ -289,9 +294,7 @@ def critical_value_lr_hac_m(
         n_jobs=n_jobs,
     )
 
-    if debug:
-        print("Critical values [10%, 5%, 1%]:")
-        print(critical_values)
+    _logger.debug("Critical values [10%%, 5%%, 1%%]: %s", critical_values)
 
     return critical_values.tolist()
 
@@ -325,15 +328,18 @@ def bridge_score_matrix(
         Entry ``[start, end]`` is the LR contribution of that segment.
     """
     grid_size = bridge.shape[1] - 1
+    # Compute segment quadratic forms using a Gram matrix.
+    gram = bridge.T @ (omega @ bridge)
+    gram = 0.5 * (gram + gram.T)
+    diagonal = np.diag(gram)
+    quadratic = diagonal[:, None] + diagonal[None, :] - 2.0 * gram
+    points = np.arange(grid_size + 1)
+    lengths = points[None, :] - points[:, None]
+    admissible = lengths >= min_length
     scores = np.full((grid_size + 1, grid_size + 1), -np.inf)
-    for start in range(grid_size):
-        ends = np.arange(start + min_length, grid_size + 1)
-        increments = (bridge[:, ends] - bridge[:, start, None]).T
-        quadratic = np.einsum(
-            "ij,jk,ik->i", increments, omega, increments, optimize=True
-        )
-        fractions = (ends - start) / grid_size
-        scores[start, ends] = quadratic / (denominator_scale * fractions)
+    scores[admissible] = quadratic[admissible] / (
+        denominator_scale * lengths[admissible] / grid_size
+    )
     return scores
 
 
@@ -391,7 +397,7 @@ def joint_sup_lr_cv(
     n_jobs = _validate_n_jobs(n_jobs)
     omega = np.asarray(omega, dtype=float)
     dimension = omega.shape[0]
-    min_length = max(1, int(np.ceil(grid_size * trim_ratio)))
+    min_length = max(1, ceil_fraction(grid_size, trim_ratio))
     n_segments = n_breaks + 1
 
     # The trimming rule must leave enough grid intervals for every regime.
@@ -434,7 +440,7 @@ def joint_sup_lr_cv(
         dtype=float,
     )
 
-    critical_values = _critical_values_from_simulated(simulated, use_ceiling=True)
+    critical_values = _critical_values_from_simulated(simulated)
     return critical_values, simulated
 
 

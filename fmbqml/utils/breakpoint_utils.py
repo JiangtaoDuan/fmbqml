@@ -1,10 +1,21 @@
 """Utilities for validating and labeling breakpoint locations."""
 
+import math
 from collections.abc import Iterable
 from numbers import Integral, Real
 from typing import Any
 
 import numpy as np
+import pandas as pd
+
+
+def ceil_fraction(n: int, fraction: float) -> int:
+    """Return the ceiling of a product, accounting for floating-point rounding."""
+    value = n * fraction
+    nearest = round(value)
+    if nearest > 0 and abs(value - nearest) <= 4 * math.ulp(value):
+        return int(nearest)
+    return math.ceil(value)
 
 
 def calculate_break_range(T: int, trim_ratio: float) -> tuple[int, int]:
@@ -66,7 +77,8 @@ def compute_min_segment_length(T: int, trim_ratio: float) -> int:
     Returns
     -------
     int
-        Minimum segment length, computed using ceil(T * trim_ratio).
+        Minimum segment length, computed using ceil(T * trim_ratio), with
+        near-integer floating-point products corrected for rounding.
     """
     if isinstance(T, bool) or not isinstance(T, Integral) or T <= 0:
         raise ValueError(f"T must be a positive integer. Got T={T}.")
@@ -82,7 +94,7 @@ def compute_min_segment_length(T: int, trim_ratio: float) -> int:
         )
 
     # Every admissible segment must contain at least T * trim_ratio observations.
-    min_segment_length = int(np.ceil(T * trim_ratio))
+    min_segment_length = ceil_fraction(T, trim_ratio)
 
     if min_segment_length < 1:
         raise ValueError(
@@ -108,8 +120,8 @@ def map_breakpoint_to_label(breakpoint: int | None, index) -> Any | None:
     Returns
     -------
     Any or None
-        Corresponding index label, or None if the breakpoint is missing,
-        the index is unavailable, or the breakpoint is outside the index range.
+        Corresponding index label, or None if the breakpoint or label is
+        missing, the index is unavailable, or the breakpoint is out of range.
     """
     if breakpoint is None or index is None:
         return None
@@ -119,7 +131,10 @@ def map_breakpoint_to_label(breakpoint: int | None, index) -> Any | None:
     if idx < 0 or idx >= len(index):
         return None
 
-    return index[idx]
+    label = index[idx]
+    if label is None or (np.ndim(label) == 0 and pd.isna(label)):
+        return None
+    return label
 
 
 def map_breakpoints_to_labels(breakpoints: Iterable[int], index) -> list[Any]:
@@ -136,18 +151,11 @@ def map_breakpoints_to_labels(breakpoints: Iterable[int], index) -> list[Any]:
     Returns
     -------
     list
-        Corresponding index labels in the input breakpoint order.
-        Breakpoints without a valid label are omitted. Returns an empty
-        list if ``breakpoints`` or ``index`` is None.
+        Corresponding index labels in the input breakpoint order. A missing
+        or out-of-range breakpoint and any missing label has a None placeholder.
+        Returns an empty list if ``breakpoints`` or ``index`` is None.
     """
     if breakpoints is None or index is None:
         return []
 
-    labels = []
-
-    for breakpoint in breakpoints:
-        label = map_breakpoint_to_label(breakpoint, index)
-        if label is not None:
-            labels.append(label)
-
-    return labels
+    return [map_breakpoint_to_label(breakpoint, index) for breakpoint in breakpoints]

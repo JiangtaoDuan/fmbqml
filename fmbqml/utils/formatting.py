@@ -110,7 +110,7 @@ def _format_observation_label(value: Any) -> Any:
         if timestamp.time() == pd.Timestamp(0).time():
             return timestamp.strftime("%Y-%m-%d")
         return timestamp.isoformat(sep=" ")
-    if value is None or (np.isscalar(value) and pd.isna(value)):
+    if value is None or (np.ndim(value) == 0 and pd.isna(value)):
         return None
     return value
 
@@ -126,12 +126,14 @@ def _format_observation_labels(values: Any) -> list:
             values = list(values)
         except TypeError:
             values = [values]
-    return [
-        label
-        for value in values
-        if (label := _format_observation_label(value)) is not None
-        and not (isinstance(label, str) and not label.strip())
-    ]
+    labels = []
+    for value in values:
+        label = _format_observation_label(value)
+        if label is None or (isinstance(label, str) and not label.strip()):
+            labels.append(None)
+        else:
+            labels.append(label)
+    return labels
 
 
 class DisplayText(str):
@@ -720,7 +722,7 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
                 candidate_locations if candidate_locations else "None",
             ),
         ]
-        if candidate_labels and candidate_locations:
+        if any(label is not None for label in candidate_labels) and candidate_locations:
             breakpoint_fields.append(("Candidate breakpoint labels", candidate_labels))
         breakpoint_fields.append(
             (
@@ -728,7 +730,9 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
                 accepted_for_report if accepted_for_report else "None",
             )
         )
-        if accepted_labels_for_report:
+        if accepted_labels_for_report and any(
+            label is not None for label in accepted_labels_for_report
+        ):
             breakpoint_fields.append(
                 ("Accepted breakpoint labels", accepted_labels_for_report)
             )
@@ -746,7 +750,7 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
                 accepted_locations if accepted_locations else "None",
             ),
         ]
-        if accepted_labels:
+        if any(label is not None for label in accepted_labels):
             breakpoint_fields.append(("Breakpoint labels", accepted_labels))
         report.add_fields("Breakpoint Estimation", breakpoint_fields)
         _class_table(report, result, accepted_locations, multiple=True)

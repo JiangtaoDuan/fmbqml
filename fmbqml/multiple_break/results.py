@@ -109,8 +109,9 @@ class MultiBreakResults:
         """Original observation labels for candidate breakpoints under H1.
 
         DataFrame index labels remain accessible, including default RangeIndex
-        values, which are omitted from formatted output. Labels may be None or
-        empty when no labels or candidate breakpoints are available.
+        values, which are omitted from formatted output. Missing index values
+        are represented by None. Labels may be None or empty when no labels
+        or candidate breakpoints are available.
         """
         return deepcopy(self._get("candidate_break_labels"))
 
@@ -226,8 +227,9 @@ class MultiBreakResults:
         """Original observation labels for accepted or estimated breakpoints.
 
         DataFrame index labels remain accessible, including default RangeIndex
-        values, which are omitted from formatted output. Labels may be None or
-        empty when no labels or breakpoints are available.
+        values, which are omitted from formatted output. Missing index values
+        are represented by None. Labels may be None or empty when no labels
+        or breakpoints are available.
         """
         return deepcopy(self._get("break_labels"))
 
@@ -326,7 +328,7 @@ class MultiBreakResults:
 
         if breakpoints and self._get("_display_break_labels", True):
             labels = _format_observation_labels(self._get("break_labels"))
-            if labels:
+            if any(label is not None for label in labels):
                 lines.append(
                     "Breakpoint labels: " + ", ".join(str(label) for label in labels)
                 )

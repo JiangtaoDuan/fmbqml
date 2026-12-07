@@ -146,6 +146,7 @@ cython_debug/
 
 # Local example outputs and release-build checks
 examples/output/
+examples/replication/
 verified_dist/
 .agents/
 

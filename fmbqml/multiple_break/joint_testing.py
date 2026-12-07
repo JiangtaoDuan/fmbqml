@@ -14,6 +14,7 @@ from fmbqml.statistical_tools import (
     joint_sup_lr_cv,
     select_critical_value,
 )
+from fmbqml.utils.breakpoint_utils import ceil_fraction
 
 
 def _normalize_factors(F_hat: np.ndarray) -> np.ndarray:
@@ -103,7 +104,7 @@ def _run_joint_sup_lr(
     if F_hat.ndim != 2 or F_hat.shape[0] < 2 or F_hat.shape[1] < 1:
         raise ValueError("F_hat must be a non-empty two-dimensional factor matrix.")
     T = F_hat.shape[0]
-    min_length = max(1, int(np.ceil(T * trim_ratio)))
+    min_length = max(1, ceil_fraction(T, trim_ratio))
     if (n_breaks + 1) * min_length > T:
         raise ValueError(
             "The requested number of breaks is infeasible under trim_ratio: "
@@ -117,7 +118,7 @@ def _run_joint_sup_lr(
             f"{effective_min_length} observations, but "
             f"({n_breaks + 1}) * {effective_min_length} > {T}."
         )
-    grid_min_length = max(1, int(np.ceil(grid_size * trim_ratio)))
+    grid_min_length = max(1, ceil_fraction(grid_size, trim_ratio))
     if grid_size < 10 or (n_breaks + 1) * grid_min_length > grid_size:
         raise ValueError("grid_size is too small for n_breaks and trim_ratio.")
 

@@ -1,5 +1,5 @@
 API reference
-============= 
+=============
 
 The public API consists of model classes, result classes, and simulation
 functions. Select a section below to inspect signatures, parameters,

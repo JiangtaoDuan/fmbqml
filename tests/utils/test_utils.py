@@ -1,10 +1,13 @@
 """Tests for utils test_utils."""
 
+from itertools import combinations, pairwise
+
 import numpy as np
 import pytest
 
 from fmbqml.utils.breakpoint_utils import (
     calculate_break_range,
+    ceil_fraction,
     compute_min_segment_length,
 )
 from fmbqml.utils.partition import optimize_additive_partition
@@ -38,6 +41,31 @@ def test_partition_matches_brute_force_for_two_segments():
         brute = max(alternatives) if maximize else min(alternatives)
         assert optimum == pytest.approx(brute[0])
         assert breaks == [brute[1]]
+
+
+@pytest.mark.parametrize("maximize", [False, True])
+def test_partition_matches_brute_force_for_three_segments(maximize):
+    rng = np.random.default_rng(2026)
+    values = rng.normal(size=(11, 11))
+    candidates = []
+    for points in combinations(range(2, 9), 2):
+        boundaries = (0, *points, 10)
+        if min(b - a for a, b in pairwise(boundaries)) < 2:
+            continue
+        score = sum(values[a, b] for a, b in pairwise(boundaries))
+        candidates.append((score, list(points)))
+    expected = (max if maximize else min)(candidates, key=lambda item: item[0])
+    actual = optimize_additive_partition(values, 3, 2, maximize)
+    assert actual[0] == pytest.approx(expected[0])
+    assert actual[1] == expected[1]
+
+
+@pytest.mark.parametrize("maximize", [False, True])
+def test_partition_ties_choose_first_candidate(maximize):
+    assert optimize_additive_partition(np.zeros((11, 11)), 3, 2, maximize) == (
+        0.0,
+        [2, 4],
+    )
 
 
 @pytest.mark.parametrize(
@@ -93,6 +121,30 @@ def test_compute_min_segment_length_function():
     assert compute_min_segment_length(100, 0.1) == 10
     assert compute_min_segment_length(200, 0.05) == 10
     assert compute_min_segment_length(101, 0.1) == 11
+
+
+@pytest.mark.parametrize(
+    "n,fraction,expected",
+    [
+        (100, 0.20000000000000004, 20),
+        (100, 0.1, 10),
+        (100, 0.101, 11),
+        (100, 0.10000000001, 11),
+        (100, 1e-12, 1),
+        (1000000, 0.2000000001, 200001),
+    ],
+)
+def test_trim_ceiling_handles_floating_point_boundaries(n, fraction, expected):
+    assert ceil_fraction(n, fraction) == expected
+    assert compute_min_segment_length(n, fraction) == expected
+
+
+def test_trim_ceiling_uses_four_ulp_cutoff():
+    value = 20.0
+    for _ in range(4):
+        value = np.nextafter(value, np.inf)
+    assert ceil_fraction(1, value) == 20
+    assert ceil_fraction(1, np.nextafter(value, np.inf)) == 21
 
 
 def test_safe_logdet_cholesky_matches_unregularized_spd():

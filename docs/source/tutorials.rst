@@ -40,12 +40,18 @@ summary. The corresponding result attributes, such as ``break_label`` or
 ``break_labels`` and their candidate counterparts, remain available even
 when their labels are omitted from the display.
 
+For multiple breakpoints, missing or blank labels are displayed as ``None``
+placeholders when other labels are available, preserving their correspondence
+with the breakpoint positions. Result attributes preserve nonmissing labels;
+missing index values are represented by ``None``.
+
 Advanced usage
 --------------
 
 Explore the sections below for :ref:`single-break analysis <tutorial-single>`,
 :ref:`multiple-break analysis <tutorial-multiple>`,
-:ref:`data generation <tutorial-data>`. The :doc:`api`
+:ref:`data generation <tutorial-data>`, and the
+:ref:`FRED-MD empirical example <tutorial-fred>`. The :doc:`api`
 describes the available parameters and methods.
 
 .. _tutorial-single:
@@ -119,6 +125,9 @@ The null hypothesis is
 against the alternative of one structural break. Critical values are
 approximated by Monte Carlo simulation. ``n_sim`` controls the number of
 replications, while ``random_state`` makes the simulation reproducible.
+For both single-break and joint tests, critical values are selected from the
+sorted simulated statistics using the one-based rank ``ceil(level * n_sim)``,
+with levels 0.90, 0.95, and 0.99 for the 10%, 5%, and 1% significance levels.
 ``n_jobs=-1`` uses all available CPU cores; set it to a positive integer to
 limit parallel workers.
 
@@ -359,7 +368,9 @@ Choosing the trimming ratio
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 ``trim_ratio`` determines the minimum admissible regime length through
-``ceil(T * trim_ratio)``. In observed-data estimation and testing, each
+``ceil(T * trim_ratio)``. Products within four floating-point ULPs of a
+positive integer are treated as that integer to account for rounding. The
+same rule applies to trimming the simulation grid. In observed-data estimation and testing, each
 regime must also contain at least as many observations as estimated factors.
 Thus the effective minimum length is the larger of these two values. If the
 requested maximum number of breaks is too large, joint QML estimation limits
@@ -384,19 +395,19 @@ Common arguments and defaults
 
 The generators share the following defaults:
 
-+----------------+----------------+
-| Argument       | Default        |
-+================+================+
-| ``n_samples``  | ``300``        |
-+----------------+----------------+
-| ``n_features`` | ``100``        |
-+----------------+----------------+
-| ``n_factors``  | ``3``          |
-+----------------+----------------+
-| ``rho``        | ``0.5``        |
-+----------------+----------------+
-| ``random_state`` | ``None``     |
-+----------------+----------------+
++------------------+----------------+
+| Argument         | Default        |
++==================+================+
+| ``n_samples``    | ``300``        |
++------------------+----------------+
+| ``n_features``   | ``100``        |
++------------------+----------------+
+| ``n_factors``    | ``3``          |
++------------------+----------------+
+| ``rho``          | ``0.5``        |
++------------------+----------------+
+| ``random_state`` | ``None``       |
++------------------+----------------+
 
 The main arguments are:
 
@@ -574,3 +585,78 @@ Each generator returns ``(X, breakpoints)``:
   endpoint and using one-based observation indexing.
 
 The number of breaks is ``len(breakpoints)``.
+
+.. _tutorial-fred:
+
+FRED-MD empirical example
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The repository includes a multiple-break application using the December 2025
+vintage of the FRED-MD monthly database. Its scripts are in
+``examples/fred_md/``. They are not included in the installed package or
+source distribution, so use a repository checkout to run this example.
+
+Data and preprocessing
+^^^^^^^^^^^^^^^^^^^^^^
+
+The download script reads the fixed `December 2025 CSV vintage
+<https://www.stlouisfed.org/-/media/project/frbstl/stlouisfed/research/fred-md/monthly/2025-12-md.csv>`_
+directly from the Federal Reserve Bank of St. Louis. Internet access to the
+server is required; an unsuccessful download raises an error. The downloaded
+data and preprocessed panel are kept in memory.
+
+The preprocessing workflow applies the transformation codes from the CSV,
+removes the first two observations, treats outliers, fills missing values with
+an EM factor model, and standardizes each series. It returns a pandas
+DataFrame indexed by observation dates.
+
+Run the complete example
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+After installing ``fmbqml``, run the following command from the project root:
+
+.. code-block:: console
+
+   python examples/fred_md/run_fred_md_example.py
+
+The script estimates a baseline multiple-break model, runs sensitivity
+analyses for maximum break counts 4 through 7, and prints the information
+criterion paths. It saves the sensitivity and breakpoint-classification
+tables as CSV files under ``examples/replication/output/tables/`` by default.
+Set the ``FMBQML_REPLICATION_OUTPUT_DIR`` environment variable to choose a
+different output root. The estimation and preprocessing may take some time.
+
+Run only the download and preprocessing step with:
+
+.. code-block:: console
+
+   python examples/fred_md/download_data.py
+
+Fit the baseline model interactively
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+From a Python session started in the project root, the download function can
+also supply the panel directly:
+
+.. code-block:: python
+
+   from examples.fred_md.download_data import download_and_preprocess
+   from fmbqml import MultiBreakQML
+
+   panel = download_and_preprocess()
+   panel.index = panel.index.strftime("%Y-%m")
+
+   model = MultiBreakQML(
+       panel,
+       max_break=5,
+       max_factors=8,
+       factor_criterion="IC2",
+       trim_ratio=20 / len(panel),
+   )
+   result = model.estimate_breaks_jointly(min_break=0, classify=True)
+   print(result.summary())
+   print(result.format_ic_path_table())
+
+The string index lets the result report the month corresponding to each
+estimated breakpoint. The complete example also generates the sensitivity
+and classification tables described above.

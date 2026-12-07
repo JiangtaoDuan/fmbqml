@@ -77,15 +77,23 @@ def optimize_additive_partition(
     for segment in range(1, n_segments + 1):
         earliest_end = segment * min_length
         latest_end = final_point - (n_segments - segment) * min_length
-        for end in range(earliest_end, latest_end + 1):
-            starts = np.arange(
-                (segment - 1) * min_length,
-                end - min_length + 1,
-            )
-            candidates = dynamic[segment - 1, starts] + values[starts, end]
-            index = int(np.argmax(candidates) if maximize else np.argmin(candidates))
-            dynamic[segment, end] = candidates[index]
-            previous[segment, end] = starts[index]
+        ends = np.arange(earliest_end, latest_end + 1)
+        starts = np.arange((segment - 1) * min_length, latest_end - min_length + 1)
+
+        # Columns preserve candidate order, including the first optimum on ties.
+        admissible = starts[:, None] <= ends[None, :] - min_length
+        candidates = np.full(admissible.shape, initial)
+        np.add(
+            dynamic[segment - 1, starts, None],
+            values[np.ix_(starts, ends)],
+            out=candidates,
+            where=admissible,
+        )
+        indices = (
+            np.argmax(candidates, axis=0) if maximize else np.argmin(candidates, axis=0)
+        )
+        dynamic[segment, ends] = candidates[indices, np.arange(len(ends))]
+        previous[segment, ends] = starts[indices]
 
     optimum = float(dynamic[n_segments, final_point])
     if not np.isfinite(optimum):

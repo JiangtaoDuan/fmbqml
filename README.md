@@ -2,7 +2,7 @@
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![PyPI version](https://img.shields.io/pypi/v/fmbqml)](https://pypi.org/project/fmbqml/)
-[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square)](LICENSE.txt)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square)](https://github.com/JiangtaoDuan/fmbqml/blob/master/LICENSE.txt)
 
 ## Introduction
 
@@ -57,12 +57,12 @@ print("True breakpoints:", true_breakpoints)  # [60]
 # Test the null hypothesis of no structural break.
 model = SingleBreakQML(
     X,
-    trim_ratio=0.15,
+    trim_ratio=0.15,  # default is 0.30
     max_factors=5,
 )
 
 result = model.lr_test(
-    alpha=0.05,
+    alpha=0.05,  # default is 0.01
     classify=True,
     n_sim=1000,
     random_state=12345,
@@ -124,7 +124,7 @@ print("Breakpoint types:", estimate.break_types)
 # Test no structural break against an alternative with two breaks.
 test = model.joint_sup_lr_test(
     n_breaks=2,
-    alpha=0.05,
+    alpha=0.05,  # default is 0.01
     n_sim=1000,
     random_state=12345,
     classify=True,
@@ -145,9 +145,8 @@ In the joint sup-LR test, candidate breakpoints selected under the alternative a
 
 ## Examples
 
-Runnable Python scripts in [`examples/`](https://github.com/JiangtaoDuan/fmbqml/tree/master/examples) demonstrate single-break and multiple-break analysis. The examples are available in the repository and are not included in the source distribution.
-
-The plotting methods provided by the package support saving figures through the `save_path` argument. For example, `result.plot_lr_profile(save_path="lr_profile.png")` saves the LR profile to the specified path.
+Runnable Python scripts in [`examples/`](https://github.com/JiangtaoDuan/fmbqml/tree/master/examples) demonstrate single-break and multiple-break analysis using simulated data, as well as an [empirical application](https://github.com/JiangtaoDuan/fmbqml/tree/master/examples/fred_md) using the December 2025 FRED-MD vintage. 
+These examples are available in the repository but are not included in the source distribution. See the corresponding README for execution instructions and further details.
 
 ## Documentation
 
@@ -164,5 +163,5 @@ The following publications provide background on high-dimensional factor models 
 
 ## License
 
-`fmbqml` is distributed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE.txt](LICENSE.txt) for the full license.
+`fmbqml` is distributed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE.txt](https://github.com/JiangtaoDuan/fmbqml/blob/master/LICENSE.txt) for the full license.
 

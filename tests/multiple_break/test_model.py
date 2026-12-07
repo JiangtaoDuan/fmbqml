@@ -11,6 +11,24 @@ from fmbqml.utils.breakpoint_utils import map_breakpoints_to_labels
 from ._helpers import fake_estimate_panel_factors, generate_panel_data
 
 
+def test_breakpoint_label_mapping_keeps_missing_positions():
+    index = pd.Index(["first", None, np.nan, pd.NaT, pd.NA, "last"], dtype=object)
+    assert map_breakpoints_to_labels([1, 2, 3, 4, 5, 6, 7, None], index) == [
+        "first",
+        None,
+        None,
+        None,
+        None,
+        "last",
+        None,
+        None,
+    ]
+    assert map_breakpoints_to_labels(None, index) == []
+    assert map_breakpoints_to_labels([1], None) == []
+    multi_index = pd.MultiIndex.from_tuples([("A", 1), ("B", 2)])
+    assert map_breakpoints_to_labels([1, 2], multi_index) == [("A", 1), ("B", 2)]
+
+
 def test_multiple_model_init_with_valid_numpy_array():
     X = generate_panel_data()
     model = MultiBreakQML(X, max_break=3, max_factors=10, factor_criterion=2)

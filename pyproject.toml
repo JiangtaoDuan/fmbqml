@@ -42,6 +42,7 @@ classifiers = [
 [project.urls]
 Homepage = "https://github.com/JiangtaoDuan/fmbqml"
 Repository = "https://github.com/JiangtaoDuan/fmbqml"
+Documentation = "https://fmbqml.readthedocs.io/"
 Issues = "https://github.com/JiangtaoDuan/fmbqml/issues"
 
 [tool.setuptools.packages.find]

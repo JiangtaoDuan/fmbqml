@@ -230,6 +230,7 @@ def sim_singular_shift(
         ``None``, it is set to ``sqrt(n_factors)``.
     random_state : int, numpy.random.Generator, numpy.random.RandomState, or None, default=None
         Random seed or generator. A supplied generator is advanced in place.
+
     Returns
     -------
     X : ndarray of shape (n_samples, n_features)
