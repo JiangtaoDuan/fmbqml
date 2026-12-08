@@ -90,9 +90,7 @@ def apply_transformations(raw_data, transform_codes):
 
         elif code == 3:
             result = np.full(t, np.nan)
-            result[2:] = (
-                series[2:] - 2.0 * series[1:-1] + series[:-2]
-            )
+            result[2:] = series[2:] - 2.0 * series[1:-1] + series[:-2]
 
         elif code == 4:
             result = np.full(t, np.nan)
@@ -112,9 +110,7 @@ def apply_transformations(raw_data, transform_codes):
             observed = series[np.isfinite(series)]
             if observed.size and np.min(observed) > small:
                 logged = np.log(series)
-                result[2:] = (
-                    logged[2:] - 2.0 * logged[1:-1] + logged[:-2]
-                )
+                result[2:] = logged[2:] - 2.0 * logged[1:-1] + logged[:-2]
 
         else:  # code == 7: first difference of the simple percentage change
             percentage_change = np.full(t, np.nan)
@@ -130,9 +126,7 @@ def apply_transformations(raw_data, transform_codes):
             percentage_change[1:] = change
 
             result = np.full(t, np.nan)
-            result[2:] = (
-                percentage_change[2:] - percentage_change[1:-1]
-            )
+            result[2:] = percentage_change[2:] - percentage_change[1:-1]
 
         result[~np.isfinite(result)] = np.nan
         transformed[:, j] = result
@@ -207,18 +201,13 @@ def _pca_low_rank(panel, n_factors):
     if not isinstance(n_factors, (int, np.integer)):
         raise TypeError("n_factors must be an integer.")
     if n_factors < 0 or n_factors > maximum_rank:
-        raise ValueError(
-            f"n_factors must lie between 0 and {maximum_rank}."
-        )
+        raise ValueError(f"n_factors must lie between 0 and {maximum_rank}.")
     if n_factors == 0:
         return np.zeros_like(x)
 
-    left, singular_values, right_transpose = np.linalg.svd(
-        x, full_matrices=False
-    )
+    left, singular_values, right_transpose = np.linalg.svd(x, full_matrices=False)
     return (
-        left[:, :n_factors]
-        * singular_values[:n_factors][None, :]
+        left[:, :n_factors] * singular_values[:n_factors][None, :]
     ) @ right_transpose[:n_factors, :]
 
 
@@ -241,9 +230,7 @@ def _bai_ng_ic2(panel, max_factors):
         fitted = _pca_low_rank(x, k)
         residual_variance = float(np.mean((x - fitted) ** 2))
         residual_variance = max(residual_variance, np.finfo(float).tiny)
-        criterion_value = (
-            np.log(residual_variance) + k * penalty_per_factor
-        )
+        criterion_value = np.log(residual_variance) + k * penalty_per_factor
         residual_variances.append(residual_variance)
         values.append(float(criterion_value))
 
@@ -309,9 +296,7 @@ def complete_missing_em(
         )
 
         if criterion == 2:
-            selected_factors, ic_diagnostics = _bai_ng_ic2(
-                standardized, max_factors
-            )
+            selected_factors, ic_diagnostics = _bai_ng_ic2(standardized, max_factors)
         else:
             # Bai-Ng IC1 and IC3 use the same PCA residual variance with
             # their respective published penalty functions.
@@ -325,9 +310,9 @@ def complete_missing_em(
             final_error = np.inf
         else:
             difference = reconstruction - previous_reconstruction
-            denominator = float(np.sum(previous_reconstruction ** 2))
+            denominator = float(np.sum(previous_reconstruction**2))
             denominator = max(denominator, np.finfo(float).eps)
-            final_error = float(np.sum(difference ** 2) / denominator)
+            final_error = float(np.sum(difference**2) / denominator)
 
         reconstructed_original_scale = reconstruction * scale + location
         if missing_mask.any():
@@ -353,13 +338,9 @@ def complete_missing_em(
         raise RuntimeError("EM completion did not produce a fully finite panel.")
 
     # Re-evaluate the final factor count on the final completed panel.
-    final_standardized, _, _ = _center_and_scale(
-        completed, method=demean_method
-    )
+    final_standardized, _, _ = _center_and_scale(completed, method=demean_method)
     if criterion == 2:
-        selected_factors, ic_diagnostics = _bai_ng_ic2(
-            final_standardized, max_factors
-        )
+        selected_factors, ic_diagnostics = _bai_ng_ic2(final_standardized, max_factors)
     else:
         selected_factors, ic_diagnostics = _select_bai_ng_general(
             final_standardized, max_factors, criterion
@@ -457,9 +438,7 @@ def prepare_fred_md(
 
     if standardize:
         means = np.mean(completed, axis=0, keepdims=True)
-        standard_deviations = np.std(
-            completed, axis=0, ddof=1, keepdims=True
-        )
+        standard_deviations = np.std(completed, axis=0, ddof=1, keepdims=True)
         if np.any(~np.isfinite(standard_deviations)) or np.any(
             standard_deviations <= 0
         ):
@@ -479,5 +458,3 @@ def prepare_fred_md(
         "drop_initial": int(drop_initial),
     }
     return panel, diagnostics
-
-

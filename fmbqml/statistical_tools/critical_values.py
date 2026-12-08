@@ -85,13 +85,13 @@ def orient_factors(F_hat: np.ndarray) -> np.ndarray:
 
     Parameters
     ----------
-    F_hat : ndarray of shape (T, r)
-        Estimated factors, with observations in rows.
+    F_hat : ndarray
+        Estimated factors of shape ``(T, r)``, with observations in rows.
 
     Returns
     -------
-    ndarray of shape (T, r)
-        Sign-normalized copy of ``F_hat``.
+    ndarray
+        Sign-normalized copy of ``F_hat``, with shape ``(T, r)``.
     """
     F_hat = np.asarray(F_hat, dtype=float)
     if F_hat.ndim != 2:
@@ -117,8 +117,8 @@ def factor_long_run_covariance(
 
     Parameters
     ----------
-    F_hat : ndarray of shape (T, r)
-        Estimated factors.
+    F_hat : ndarray
+        Estimated factors of shape ``(T, r)``.
     project_psd : bool, default=False
         If True, replace negative eigenvalues of the symmetrized HAC estimate
         by zero. The single-break and joint multiple-break tests use the
@@ -126,8 +126,8 @@ def factor_long_run_covariance(
 
     Returns
     -------
-    ndarray of shape (r**2, r**2)
-        Symmetric Newey-West HAC estimate for
+    ndarray
+        Symmetric Newey-West HAC estimate of shape ``(r**2, r**2)`` for
         ``vec(F_t F_t' - I_r)`` computed from the sign-normalized factors.
     """
     vectorized = factor_product_deviations(orient_factors(F_hat))
@@ -268,8 +268,8 @@ def critical_value_lr_hac_m(
 
     Parameters
     ----------
-    F_hat : array_like of shape (T, r)
-        Estimated factors.
+    F_hat : array_like
+        Estimated factors of shape ``(T, r)``.
     trim_ratio : float
         Fraction excluded from each end of the candidate-break range.
     n_sim : int, default=5000

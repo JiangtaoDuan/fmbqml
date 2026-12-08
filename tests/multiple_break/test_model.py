@@ -14,7 +14,14 @@ from ._helpers import fake_estimate_panel_factors, generate_panel_data
 def test_breakpoint_label_mapping_keeps_missing_positions():
     index = pd.Index(["first", None, np.nan, pd.NaT, pd.NA, "last"], dtype=object)
     assert map_breakpoints_to_labels([1, 2, 3, 4, 5, 6, 7, None], index) == [
-        "first", None, None, None, None, "last", None, None
+        "first",
+        None,
+        None,
+        None,
+        None,
+        "last",
+        None,
+        None,
     ]
     assert map_breakpoints_to_labels(None, index) == []
     assert map_breakpoints_to_labels([1], None) == []

@@ -90,9 +90,7 @@ def optimize_additive_partition(
             where=admissible,
         )
         indices = (
-            np.argmax(candidates, axis=0)
-            if maximize
-            else np.argmin(candidates, axis=0)
+            np.argmax(candidates, axis=0) if maximize else np.argmin(candidates, axis=0)
         )
         dynamic[segment, ends] = candidates[indices, np.arange(len(ends))]
         previous[segment, ends] = starts[indices]

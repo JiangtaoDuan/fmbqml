@@ -21,7 +21,9 @@ def test_joint_test_trim_handles_near_integer_products(monkeypatch):
     monkeypatch.setattr(joint_module, "find_min_qml", fake_find)
     monkeypatch.setattr(joint_module, "factor_long_run_covariance", lambda _: np.eye(1))
     monkeypatch.setattr(
-        joint_module, "joint_sup_lr_cv", lambda *args, **kwargs: (np.ones(3), np.ones(1))
+        joint_module,
+        "joint_sup_lr_cv",
+        lambda *args, **kwargs: (np.ones(3), np.ones(1)),
     )
     factors = np.random.default_rng(7).normal(size=(100, 1))
     result = joint_module._run_joint_sup_lr(

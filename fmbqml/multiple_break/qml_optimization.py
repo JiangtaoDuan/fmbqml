@@ -22,16 +22,16 @@ def build_qml_cost_matrix(
 
     Parameters
     ----------
-    F_hat : ndarray of shape (T, r)
-        Estimated factor matrix.
+    F_hat : ndarray
+        Estimated factor matrix of shape ``(T, r)``.
     min_length : int
         Minimum number of observations required in each segment.
 
     Returns
     -------
-    costs : ndarray of shape (T + 1, T + 1)
-        Matrix of segment-wise QML costs. Inadmissible segments are
-        assigned infinite costs.
+    costs : ndarray
+        Matrix of segment-wise QML costs with shape ``(T + 1, T + 1)``.
+        Inadmissible segments are assigned infinite costs.
     """
     F_hat = np.asarray(F_hat, dtype=float)
     T, r = F_hat.shape
@@ -69,16 +69,18 @@ def find_min_qml(F_hat, T, h, m, *, cost_matrix=None):
 
     Parameters
     ----------
-    F_hat : array-like of shape (T, r)
-        Estimated factor observations, with one observation per row.
+    F_hat : array-like
+        Estimated factor observations of shape ``(T, r)``, with one
+        observation per row.
     T : int
         Number of observations in ``F_hat``.
     h : int
         Minimum number of observations in each segment.
     m : int
         Exact number of breakpoints to estimate; zero denotes one segment.
-    cost_matrix : ndarray of shape (T + 1, T + 1), optional
-        Precomputed segment-cost matrix from :func:`build_qml_cost_matrix`.
+    cost_matrix : ndarray, optional
+        Precomputed segment-cost matrix of shape ``(T + 1, T + 1)`` from
+        :func:`build_qml_cost_matrix`.
         It must have been built from the same ``F_hat`` and ``h``. Supplying
         it allows callers evaluating several values of ``m`` to reuse the
         expensive segment costs. If omitted, the matrix is built internally.
@@ -87,8 +89,9 @@ def find_min_qml(F_hat, T, h, m, *, cost_matrix=None):
     -------
     minimum : float
         Minimum sum of segment-wise QML objective values.
-    breakpoints : ndarray of shape (m,)
-        Estimated segment boundaries in ascending order; empty when ``m=0``.
+    breakpoints : ndarray
+        Estimated segment boundaries in ascending order, with shape ``(m,)``;
+        empty when ``m=0``.
 
     Raises
     ------

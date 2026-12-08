@@ -121,7 +121,9 @@ class _ResultDict(_DisplayDict):
                 rendered = _ratio(value)
             else:
                 rendered = _render_result_value(
-                    value, 4, used=len(prefix),
+                    value,
+                    4,
+                    used=len(prefix),
                     precision=2 if key == "runtime_seconds" else 4,
                 )
             lines.append(prefix + rendered + ",")
@@ -164,7 +166,8 @@ def _render_result_value(
     if isinstance(value, (list, tuple, dict)):
         if isinstance(value, dict):
             items = [
-                f"{key!r}: " + _render_result_value(
+                f"{key!r}: "
+                + _render_result_value(
                     item, indent + 4, used=indent + 6 + len(repr(key))
                 )
                 for key, item in value.items()
@@ -181,8 +184,13 @@ def _render_result_value(
             return inline
         pad = " " * (indent + 4)
         return (
-            opening + "\n" + pad + (",\n" + pad).join(items)
-            + "\n" + " " * indent + closing
+            opening
+            + "\n"
+            + pad
+            + (",\n" + pad).join(items)
+            + "\n"
+            + " " * indent
+            + closing
         )
     return repr(value)
 

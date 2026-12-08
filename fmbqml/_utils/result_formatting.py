@@ -20,7 +20,11 @@ class _ResultFrame(pd.DataFrame):
             columns={"factors_before": "before", "factors_after": "after"}
         ).apply(lambda column: column.map(str))
         if display.empty:
-            return "Empty DataFrame\nColumns: [" + ", ".join(map(str, display.columns)) + "]"
+            return (
+                "Empty DataFrame\nColumns: ["
+                + ", ".join(map(str, display.columns))
+                + "]"
+            )
         formatters = {}
         for name in display.columns:
             width = max([len(str(name)), *(len(value) for value in display[name])])

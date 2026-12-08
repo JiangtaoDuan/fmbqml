@@ -17,7 +17,9 @@ PYTHON_LITERALS = re.compile(r"\b(None|True|False)\b|[\[\]{}]")
     [(SingleBreakResults, "lr_test"), (MultiBreakResults, "joint_sup_lr")],
 )
 @pytest.mark.parametrize("reject", [None, True])
-def test_missing_breakpoint_does_not_imply_non_rejection(result_class, test_type, reject):
+def test_missing_breakpoint_does_not_imply_non_rejection(
+    result_class, test_type, reject
+):
     result = result_class({"test_type": test_type, "reject_null": reject})
     assert "H0 not rejected" not in str(result)
     assert "H0 not rejected" not in str(result.summary())
@@ -26,7 +28,11 @@ def test_missing_breakpoint_does_not_imply_non_rejection(result_class, test_type
 @pytest.fixture(scope="module")
 def dated_panel():
     X, _ = sim_rotational(
-        n_samples=300, n_features=60, n_factors=3, tau=[0.3, 0.65], rho=0.5,
+        n_samples=300,
+        n_features=60,
+        n_factors=3,
+        tau=[0.3, 0.65],
+        rho=0.5,
         random_state=2,
     )
     return pd.DataFrame(X, index=pd.date_range("1960-01-01", periods=300, freq="MS"))
@@ -54,8 +60,9 @@ def outputs(dated_panel, stable_panel):
         "multi_lr": multi.joint_sup_lr_test(
             n_breaks=2, n_sim=50, random_state=0, n_jobs=1
         ),
-        "multi_lr_not_rejected": MultiBreakQML(stable_panel, max_break=2)
-        .joint_sup_lr_test(n_breaks=1, n_sim=100, random_state=1, n_jobs=1),
+        "multi_lr_not_rejected": MultiBreakQML(
+            stable_panel, max_break=2
+        ).joint_sup_lr_test(n_breaks=1, n_sim=100, random_state=1, n_jobs=1),
     }
     texts = {}
     for name, result in results.items():
@@ -86,7 +93,13 @@ def test_classification_table_shows_labels_and_plain_headers(outputs):
     summary = texts["multi_est/summary"]
     header = next(line for line in summary.splitlines() if "Location" in line)
     assert header.split() == [
-        "Break", "Location", "Label", "Type", "r(j)", "r(j+1)", "r(j,j+1)",
+        "Break",
+        "Location",
+        "Label",
+        "Type",
+        "r(j)",
+        "r(j+1)",
+        "r(j,j+1)",
     ]
     for label in results["multi_est"].break_labels:
         assert str(label.date()) in summary

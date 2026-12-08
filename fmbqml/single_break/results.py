@@ -63,7 +63,6 @@ class SingleBreakResults(_BaseBreakResults):
     def _reported_break_labels(self) -> list[Any]:
         return [] if self._get("breakpoint") is None else [self._get("break_label")]
 
-
     @property
     def breakpoint(self) -> int | None:
         """Accepted breakpoint from an LR test, or a direct QML estimate.

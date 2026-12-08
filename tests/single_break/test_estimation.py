@@ -5,8 +5,8 @@ import pandas as pd
 
 import fmbqml.single_break.model as qml_module
 from fmbqml import SingleBreakQML, SingleBreakResults
-from fmbqml.single_break.qml_profile import compute_single_break_qml_profile
 from fmbqml._utils.breakpoint_utils import calculate_break_range
+from fmbqml.single_break.qml_profile import compute_single_break_qml_profile
 
 from ._helpers import generate_panel_data, make_fake_factor_estimator
 

@@ -16,10 +16,12 @@ def hac_newey_west_94(X, e, cons, kernel, a, pw, p_min, p_max, m):
 
     Parameters
     ----------
-    X : ndarray of shape (T, k)
-        Input data matrix, with observations in rows and variables in columns.
-    e : ndarray of shape (T,) or (T, 1)
-        Residual vector associated with the observations in ``X``.
+    X : ndarray
+        Input matrix of shape ``(T, k)``, with observations in rows and
+        variables in columns.
+    e : ndarray
+        Residual vector of shape ``(T,)`` or ``(T, 1)`` associated with the
+        observations in ``X``.
     cons : int
         Indicator for the bandwidth-selector weight vector.
         Use 0 to assign equal weights to all variables and 1 to exclude
@@ -41,8 +43,8 @@ def hac_newey_west_94(X, e, cons, kernel, a, pw, p_min, p_max, m):
 
     Returns
     -------
-    ndarray of shape (k, k)
-        Estimated HAC covariance matrix. The returned matrix is symmetric.
+    ndarray
+        Estimated symmetric HAC covariance matrix of shape ``(k, k)``.
 
     Raises
     ------

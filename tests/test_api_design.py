@@ -56,7 +56,7 @@ def test_set_params_round_trip_and_unknown_name(panel, cls):
 @pytest.mark.parametrize("cls", [SingleBreakQML, MultiBreakQML])
 def test_set_params_failure_keeps_state(panel, cls):
     model = cls(panel)
-    model.factors  # populate the cache
+    _ = model.factors  # populate the cache
     with pytest.raises(ValueError):
         model.set_params(trim_ratio=0.9)
     assert model._F_hat is not None
@@ -236,7 +236,9 @@ def test_joint_test_accepts_generator(panel):
     a = model.joint_sup_lr_test(
         n_breaks=1, n_sim=10, random_state=np.random.default_rng(1), n_jobs=1
     )
-    b = model.joint_sup_lr_test(n_breaks=1, n_sim=10, random_state=a.random_state, n_jobs=1)
+    b = model.joint_sup_lr_test(
+        n_breaks=1, n_sim=10, random_state=a.random_state, n_jobs=1
+    )
     assert a.critical_value == b.critical_value
 
 
@@ -266,7 +268,10 @@ def test_models_and_results_round_trip_through_pickle(panel):
 def test_documented_low_level_functions_are_importable():
     from fmbqml.factor_tools import normalize_factor_criterion
     from fmbqml.multiple_break import build_qml_cost_matrix, compute_min_segment_length
-    from fmbqml.single_break import calculate_break_range, compute_single_break_qml_profile
+    from fmbqml.single_break import (
+        calculate_break_range,
+        compute_single_break_qml_profile,
+    )
     from fmbqml.statistical_tools import orient_factors, safe_logdet
 
     assert normalize_factor_criterion("IC1") == 0

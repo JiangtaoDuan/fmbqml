@@ -4,14 +4,14 @@ import warnings
 
 import numpy as np
 
+from fmbqml._utils.criteria import normalize_factor_criterion
+from fmbqml._utils.safe_logdet import safe_logdet
 from fmbqml.factor_tools.nb_factors import bai_ng_factor_count
 from fmbqml.multiple_break.eig_sort import eig_sort
 from fmbqml.multiple_break.qml_optimization import (
     build_qml_cost_matrix,
     find_min_qml,
 )
-from fmbqml._utils.criteria import normalize_factor_criterion
-from fmbqml._utils.safe_logdet import safe_logdet
 
 
 def _standardize_columns(X):

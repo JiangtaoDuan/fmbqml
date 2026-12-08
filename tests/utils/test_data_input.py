@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
+from fmbqml._utils.data_input import validate_real_input
 from fmbqml.multiple_break.model import MultiBreakQML
 from fmbqml.single_break.model import SingleBreakQML
-from fmbqml._utils.data_input import validate_real_input
 
 
 def test_validate_real_input_rejects_masked_entries():

@@ -80,8 +80,8 @@ class _BaseBreakModel:
     # ------------------------------------------------------------------
     def _initialize(self, X: np.ndarray | pd.DataFrame, config: dict) -> None:
         """Validate the panel and configuration, then set the initial state."""
-        array, original, row_index, columns, is_dataframe = (
-            U.prepare_multi_input_data(X)
+        array, original, row_index, columns, is_dataframe = U.prepare_multi_input_data(
+            X
         )
         T, N = array.shape
         config = self._validate_config(config, T, N)
@@ -145,8 +145,8 @@ class _BaseBreakModel:
             If the new panel contains invalid values, has an invalid shape,
             lacks time variation, or is incompatible with the current settings.
         """
-        array, original, row_index, columns, is_dataframe = (
-            U.prepare_multi_input_data(new_data)
+        array, original, row_index, columns, is_dataframe = U.prepare_multi_input_data(
+            new_data
         )
         new_T, new_N = array.shape
         config = self._validate_config(self._current_config(), new_T, new_N)
@@ -421,9 +421,10 @@ class _BaseBreakModel:
             if stored.get(name) is not None and stored.get(name) != current
         ]
         stored_criterion = stored.get("factor_criterion")
-        if stored_criterion is not None and U.normalize_factor_criterion(
-            stored_criterion
-        ) != self._criterion_index:
+        if (
+            stored_criterion is not None
+            and U.normalize_factor_criterion(stored_criterion) != self._criterion_index
+        ):
             mismatched.append("factor_criterion")
         if mismatched:
             raise ValueError(
@@ -638,7 +639,9 @@ class _BaseBreakResults:
                 if key.startswith("_"):
                     continue
                 diagnostic_key = (
-                    "classification_records" if key == "classification_criteria" else key
+                    "classification_records"
+                    if key == "classification_criteria"
+                    else key
                 )
                 if diagnostic_key in out:
                     continue

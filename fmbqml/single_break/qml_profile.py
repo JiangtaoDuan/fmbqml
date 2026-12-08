@@ -37,8 +37,8 @@ def compute_single_break_qml_profile(
 
     Parameters
     ----------
-    F_hat : ndarray of shape (T, n_factors)
-        Estimated factor matrix.
+    F_hat : ndarray
+        Estimated factor matrix of shape ``(T, n_factors)``.
     T : int
         Sample size.
     t_min : int

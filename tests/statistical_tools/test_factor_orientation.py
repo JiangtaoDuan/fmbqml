@@ -80,10 +80,15 @@ def test_single_break_critical_values_are_sign_invariant():
 
 def test_joint_sup_lr_is_sign_invariant():
     F = _factors(T=150, r=2, seed=3)
-    kwargs = dict(
-        n_breaks=2, trim_ratio=0.15, alpha=0.05, n_sim=30,
-        grid_size=100, random_state=5, n_jobs=1,
-    )
+    kwargs = {
+        "n_breaks": 2,
+        "trim_ratio": 0.15,
+        "alpha": 0.05,
+        "n_sim": 30,
+        "grid_size": 100,
+        "random_state": 5,
+        "n_jobs": 1,
+    }
     reference = _run_joint_sup_lr(F, **kwargs)
     for signs in _sign_patterns(F.shape[1])[1:]:
         got = _run_joint_sup_lr(F * signs, **kwargs)

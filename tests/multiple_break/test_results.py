@@ -57,10 +57,9 @@ def test_summary_wraps_long_breakpoint_fields():
         while lines[start][value_column] == " ":
             value_column += 1
         field_lines = [lines[start]]
-        while (
-            start + len(field_lines) < len(lines)
-            and lines[start + len(field_lines)].startswith(" " * value_column)
-        ):
+        while start + len(field_lines) < len(lines) and lines[
+            start + len(field_lines)
+        ].startswith(" " * value_column):
             field_lines.append(lines[start + len(field_lines)])
         assert len(field_lines) > 1
         assert all(len(line) <= 80 for line in field_lines)
@@ -72,11 +71,6 @@ def test_summary_wraps_long_breakpoint_fields():
 
 
 def test_multiple_break_result_getters_return_nested_copies():
-    model = MultiBreakQML(
-        np.arange(80, dtype=float).reshape(20, 4),
-        max_break=2,
-        max_factors=2,
-    )
     estimated_dict = {
         "breakpoints": [5, 10],
         "ic_path": [{"estimated_breakpoints": [5]}],

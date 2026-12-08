@@ -8,19 +8,19 @@ def estimate_panel_factors(X, r):
 
     Parameters
     ----------
-    X : ndarray of shape (T, N)
-        Panel data matrix, with observations in rows and series in columns.
+    X : ndarray
+        Panel of shape ``(T, N)``, with observations in rows and series in columns.
     r : int
         Number of factors to estimate.
 
     Returns
     -------
-    factor : ndarray of shape (T, r)
-        Estimated common factors.
-    lambda_ : ndarray of shape (N, r)
-        Estimated factor loadings.
-    VNT : ndarray of shape (r, r)
-        Diagonal matrix of eigenvalues.
+    factor : ndarray
+        Estimated common factors of shape ``(T, r)``.
+    lambda_ : ndarray
+        Estimated factor loadings of shape ``(N, r)``.
+    VNT : ndarray
+        Diagonal matrix of eigenvalues with shape ``(r, r)``.
 
     Notes
     -----

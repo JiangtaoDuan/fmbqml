@@ -64,7 +64,6 @@ class MultiBreakResults(_BaseBreakResults):
     def _reported_break_labels(self) -> list[Any]:
         return list(self._get("break_labels") or [])
 
-
     @property
     def candidate_breakpoints(self) -> list[int] | None:
         """Breakpoints selected under the alternative in a joint sup-LR test."""

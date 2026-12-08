@@ -63,7 +63,8 @@ def test_partition_matches_brute_force_for_three_segments(maximize):
 @pytest.mark.parametrize("maximize", [False, True])
 def test_partition_ties_choose_first_candidate(maximize):
     assert optimize_additive_partition(np.zeros((11, 11)), 3, 2, maximize) == (
-        0.0, [2, 4]
+        0.0,
+        [2, 4],
     )
 
 

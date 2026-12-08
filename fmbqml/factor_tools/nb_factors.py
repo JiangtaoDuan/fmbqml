@@ -42,8 +42,8 @@ def bai_ng_factor_count(X, kmax=None):
 
     Parameters
     ----------
-    X : ndarray of shape (T, N)
-        Panel of observations, with time periods in rows and series in columns.
+    X : ndarray
+        Panel of shape ``(T, N)``, with time periods in rows and series in columns.
     kmax : int, optional
         Maximum number of factors considered. If omitted or NaN, uses
         ``min(N, T)``.
