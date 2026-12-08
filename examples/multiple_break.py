@@ -52,7 +52,7 @@ multi_model = MultiBreakQML(
 
 # Display the model configuration used for joint estimation and testing.
 print("Model parameters:")
-print(multi_model.get_parameters())
+print(multi_model.get_params())
 
 joint_results = multi_model.estimate_breaks_jointly(
     min_break=0,
@@ -63,14 +63,9 @@ print(joint_results.summary())
 # 5.1. Extract the joint-estimation results
 
 print("\nJoint-estimation results:")
-print("Number of breaks:")
-print(joint_results.n_breaks)
-
-print("Breakpoints:")
-print(joint_results.breakpoints)
-
-print("Breakpoint types:")
-print(joint_results.break_types)
+print(f"  Number of breaks: {joint_results.n_breaks}")
+print(f"  Breakpoints:      {', '.join(map(str, joint_results.breakpoints)) or 'none'}")
+print(f"  Breakpoint types: {', '.join(joint_results.break_types or []) or 'none'}")
 
 # 5.1. Display the information-criterion path
 print("\n[3/5] Displaying the information-criterion path...")

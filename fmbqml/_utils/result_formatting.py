@@ -1,10 +1,37 @@
 """Shared formatting helpers for compact result displays."""
 
-from typing import Any
+from typing import Any, ClassVar
 
 import pandas as pd
 
-from fmbqml.utils.criteria import CRITERION_NAMES
+from fmbqml._utils.criteria import CRITERION_NAMES
+
+
+class _ResultFrame(pd.DataFrame):
+    """Data frame with a compact, left-aligned terminal display."""
+
+    _metadata: ClassVar[list[str]] = ["_show_labels"]
+
+    def __repr__(self) -> str:
+        display = pd.DataFrame(self)
+        if not getattr(self, "_show_labels", True) and "label" in display:
+            display = display.drop(columns="label")
+        display = display.rename(
+            columns={"factors_before": "before", "factors_after": "after"}
+        ).apply(lambda column: column.map(str))
+        if display.empty:
+            return "Empty DataFrame\nColumns: [" + ", ".join(map(str, display.columns)) + "]"
+        formatters = {}
+        for name in display.columns:
+            width = max([len(str(name)), *(len(value) for value in display[name])])
+            formatters[name] = lambda value, width=width: value.ljust(width)
+        return display.to_string(
+            index=False,
+            justify="left",
+            formatters=formatters,
+            max_rows=pd.get_option("display.max_rows"),
+            max_cols=pd.get_option("display.max_columns"),
+        )
 
 
 def format_compact_value(value: Any, digits: int = 4) -> str:

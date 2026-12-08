@@ -76,7 +76,7 @@ Package organization
    ├── factor_tools/       # Factor-number selection and factor estimation
    ├── statistical_tools/  # HAC estimation and critical-value simulation
    ├── break_tools/       # Structural-break type classification
-   └── utils/              # Validation, partitions, criteria, and plotting
+   └── _utils/             # Internal helpers: validation, partitions, criteria, plotting
 
 Model and result objects
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -96,6 +96,9 @@ and classification procedures. Numerical safeguards are used in covariance
 matrix calculations and HAC covariance estimation. The package's public
 model classes are the recommended interface for routine user analyses;
 lower-level modules are implementation components for specialized use.
+Functions listed in the :doc:`API reference <api>` form the public low-level
+interface. ``eig_sort()``, ``joint_estimation()``, and
+``optimize_additive_partition()`` are internal routines.
 
 Input validation and support
 ----------------------------
@@ -130,8 +133,8 @@ Model configuration
 ~~~~~~~~~~~~~~~~~~~
 
 The constructors and public model methods validate the panel data and
-user-supplied options. Use ``get_parameters()`` to inspect the current
-configuration, ``set_parameters()`` to update supported settings, and
+user-supplied options. Use ``get_params()`` to inspect the current
+configuration, ``set_params()`` to update supported settings, and
 ``set_data()`` to replace the panel. A successful update clears derived
 model caches. Previously returned result objects remain independent
 snapshots.

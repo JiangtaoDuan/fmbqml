@@ -45,7 +45,7 @@ model = SingleBreakQML(
 
 # Display the model configuration used for the LR test.
 print("Model parameters:")
-print(model.get_parameters())
+print(model.get_params())
 
 lr_result = model.lr_test(
     alpha=0.01,
@@ -55,23 +55,15 @@ lr_result = model.lr_test(
 )
 print(lr_result.summary())
 
+
 # 4.1. Extract the LR-test results
 
 print("\nLR-test results:")
-print("LR statistic:")
-print(f"{lr_result.test_statistic:.4f}")
-
-print("Critical value:")
-print(f"{lr_result.critical_value:.4f}")
-
-print("Reject no-break null:")
-print(lr_result.reject_null)
-
-print("Breakpoint:")
-print(lr_result.breakpoint)
-
-print("Breakpoint type:")
-print(lr_result.break_type)
+print(f"  LR statistic:         {lr_result.test_statistic:.4f}")
+print(f"  Critical value:       {lr_result.critical_value:.4f}")
+print(f"  Reject no-break null: {'yes' if lr_result.reject_null else 'no'}")
+print(f"  Breakpoint:           {lr_result.breakpoint}")
+print(f"  Breakpoint type:      {lr_result.break_type}")
 
 # 4.1. Figure 1: LR profile
 print("\n[3/7] Displaying the LR profile...")

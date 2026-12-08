@@ -15,11 +15,10 @@ from fmbqml.statistical_tools.hac import hac_newey_west_94
 
 
 def independent_hac_reference(x, cons, pw):
-    """Independent NumPy transcription of the supplied HAC_NW94_new1.m.
+    """Compute an independent NumPy reference for the HAC estimator.
 
     Only p_min=p_max=1 is used, so the VAR coefficients are computed by
-    independent least squares rather than calling fmbqml.fit_var.
-    This is *not* execution of the user's MATLAB program.
+    independent least squares rather than calling the package's VAR fitter.
     """
     T, k = x.shape
     Y = x.copy()

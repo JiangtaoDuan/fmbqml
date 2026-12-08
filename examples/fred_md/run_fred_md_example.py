@@ -25,7 +25,6 @@ from pathlib import Path
 
 import pandas as pd
 
-from examples.fred_md.download_data import download_and_preprocess
 from fmbqml import MultiBreakQML
 
 
@@ -63,6 +62,7 @@ def main():
     # ------------------------------------------------------------------
     # The empirical script is self-contained: running it automatically
     # executes the fixed-vintage download and the prepare_data.py pipeline.
+    from fred_md.download_data import download_and_preprocess
 
     print("Section 5.5: FRED-MD empirical application")
     print("Vintage: 2025-12")
@@ -74,7 +74,9 @@ def main():
         raise ValueError("The preprocessed FRED-MD panel is empty.")
 
     if not isinstance(qml_panel.index, pd.DatetimeIndex):
-        raise TypeError("The preprocessed panel must contain a monthly date index.")
+        raise TypeError(
+            "The preprocessed panel must contain a monthly date index."
+        )
 
     if qml_panel.index.has_duplicates:
         raise ValueError("The preprocessed FRED-MD panel has duplicate dates.")
@@ -161,14 +163,12 @@ def main():
             if classify_for_appendix:
                 extended_fred_result = candidate_result
 
-        sensitivity_rows.append(
-            {
-                "max_break": candidate_max_break,
-                "Selected number of breaks": candidate_result.n_breaks,
-                "Estimated breakpoints": candidate_result.breakpoints,
-                "Estimated break dates": candidate_result.break_labels,
-            }
-        )
+        sensitivity_rows.append({
+            "max_break": candidate_max_break,
+            "Selected number of breaks": candidate_result.n_breaks,
+            "Estimated breakpoints": candidate_result.breakpoints,
+            "Estimated break dates": candidate_result.break_labels,
+        })
 
     sensitivity_table = pd.DataFrame(sensitivity_rows)
 
@@ -223,40 +223,27 @@ def main():
     # Table 12: breakpoint classification under the extended m=0,...,7 search.
     # The full IC path is also saved as a supplementary Appendix C output.
     table12_rows = []
+    criteria = fred_results.classification_criteria or []
     for index, breakpoint in enumerate(appendix_breakpoints):
-        criterion = (
-            fred_results.classification_criteria[index]
-            if fred_results.classification_criteria
-            and index < len(fred_results.classification_criteria)
-            else {}
-        )
-        table12_rows.append(
-            {
-                "Break": index + 1,
-                "Location": int(breakpoint),
-                "Label": appendix_labels[index] if index < len(appendix_labels) else "",
-                "r_j": criterion.get("r_j", ""),
-                "r_{j+1}": criterion.get("r_j1", ""),
-                "r_{j,j+1}": criterion.get("r_j_j1", ""),
-                "Type": appendix_types[index] if index < len(appendix_types) else "",
-            }
-        )
+        criterion = criteria[index] if index < len(criteria) else {}
+        table12_rows.append({
+            "Break": index + 1,
+            "Location": int(breakpoint),
+            "Label": appendix_labels[index] if index < len(appendix_labels) else "",
+            "r_j": criterion.get("factors_before", ""),
+            "r_{j+1}": criterion.get("factors_after", ""),
+            "r_{j,j+1}": criterion.get("factors_combined", ""),
+            "Type": appendix_types[index] if index < len(appendix_types) else "",
+        })
 
     table12 = pd.DataFrame(
         table12_rows,
         columns=[
-            "Break",
-            "Location",
-            "Label",
-            "r_j",
-            "r_{j+1}",
-            "r_{j,j+1}",
-            "Type",
+            "Break", "Location", "Label",
+            "r_j", "r_{j+1}", "r_{j,j+1}", "Type",
         ],
     )
-    print(
-        "\nTable 12. FRED-MD breakpoint classification under the extended candidate range"
-    )
+    print("\nTable 12. FRED-MD breakpoint classification under the extended candidate range")
     if table12.empty:
         print("No breakpoints were selected; Table 12 contains no breakpoint rows.")
     else:

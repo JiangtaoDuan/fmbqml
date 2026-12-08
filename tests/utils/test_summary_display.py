@@ -1,6 +1,6 @@
 """Tests for rich and plain summary representations."""
 
-from fmbqml.utils.formatting import Summary
+from fmbqml._utils.formatting import Summary
 
 
 def test_summary_pairs_align_with_compact_spacing():

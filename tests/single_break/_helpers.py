@@ -19,7 +19,7 @@ def make_fake_factor_estimator(model: SingleBreakQML, r: int = 2, seed: int = 12
     fake_VNT = np.array([[1.0]])
 
     def fake_calculate_factors():
-        model._nbhat_r = r
+        model._n_factors = r
         model._F_hat = fake_F_hat
         model._L_hat = fake_L_hat
         model._VNT = fake_VNT

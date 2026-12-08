@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from fmbqml.utils.criteria import CRITERION_NAMES
+from fmbqml._utils.criteria import CRITERION_NAMES
 
 
 def _format_nested_value(
@@ -87,18 +87,104 @@ class _FactorEstimatesDict(_DisplayDict):
         for key, value in self.items():
             prefix = f"{key!r}: "
             if isinstance(value, np.ndarray):
-                sample = np.array2string(
-                    value.flat[:4], precision=4, separator=", ", max_line_width=100
-                )
-                if value.size > 4:
-                    sample = sample[:-1] + ", ...]"
-                text = f"array(shape={value.shape}, sample={sample})"
+                text = _render_result_value(value, 4, used=4 + len(prefix))
             else:
                 text = _format_nested_value(value, 4, len(prefix), {id(self)})
             entries.append(prefix + text)
         return "{\n    " + ",\n    ".join(entries) + "\n}"
 
     __str__ = __repr__
+
+
+class _ResultDict(_DisplayDict):
+    """Result dictionary displayed compactly for a terminal.
+
+    The stored values are unchanged; only the display summarizes them.
+    Arrays and data frames are shown by shape, observation labels such as
+    dates as text, and floating-point numbers with at most four decimal places.
+    ``trim_ratio`` uses the summary format, and ``runtime_seconds`` uses two
+    decimal places. A comment separates diagnostic fields.
+    """
+
+    _diagnostics_start = None
+
+    @recursive_repr(fillvalue="{...}")
+    def __repr__(self) -> str:
+        if not self:
+            return "{}"
+        lines = []
+        for key, value in self.items():
+            if key == self._diagnostics_start:
+                lines.append("    # internal diagnostics")
+            prefix = f"    {key!r}: "
+            if key == "trim_ratio" and isinstance(value, (float, np.floating)):
+                rendered = _ratio(value)
+            else:
+                rendered = _render_result_value(
+                    value, 4, used=len(prefix),
+                    precision=2 if key == "runtime_seconds" else 4,
+                )
+            lines.append(prefix + rendered + ",")
+        lines[-1] = lines[-1][:-1]
+        return "{\n" + "\n".join(lines) + "\n}"
+
+    __str__ = __repr__
+
+
+def _render_result_value(
+    value: Any, indent: int, used: int = 0, precision: int = 4
+) -> str:
+    """Render one value of a result dictionary for terminal display."""
+    if isinstance(value, np.ndarray):
+        items = [
+            _render_result_value(item, indent, precision=precision)
+            for item in value.flat[:3]
+        ]
+        for count in range(len(items), -1, -1):
+            sample = ", ".join(items[:count])
+            if value.size > count:
+                sample += ", ..." if sample else "..."
+            text = f"array(shape={value.shape}, first=[{sample}])"
+            if max(used, indent) + len(text) <= 79 or count == 0:
+                return text
+    if isinstance(value, pd.DataFrame):
+        rows = len(value)
+        return f"DataFrame({rows} rows; columns: {', '.join(map(str, value.columns))})"
+    if isinstance(value, (pd.Timestamp, np.datetime64)) or hasattr(value, "isoformat"):
+        return str(_format_observation_label(value))
+    if isinstance(value, (float, np.floating)) and not isinstance(value, bool):
+        number = float(value)
+        if precision == 2:
+            return f"{number:.2f}"
+        if np.isfinite(number) and 0 < abs(number) < 0.0001:
+            return f"{number:.4e}"
+        return f"{number:.{precision}f}".rstrip("0").rstrip(".")
+    if isinstance(value, np.generic):
+        return repr(value.item())
+    if isinstance(value, (list, tuple, dict)):
+        if isinstance(value, dict):
+            items = [
+                f"{key!r}: " + _render_result_value(
+                    item, indent + 4, used=indent + 6 + len(repr(key))
+                )
+                for key, item in value.items()
+            ]
+            opening, closing = "{", "}"
+        else:
+            items = [
+                _render_result_value(item, indent + 4, used=indent + 4)
+                for item in value
+            ]
+            opening, closing = ("[", "]") if isinstance(value, list) else ("(", ")")
+        inline = opening + ", ".join(items) + closing
+        if "\n" not in inline and max(used, indent) + len(inline) <= 79:
+            return inline
+        pad = " " * (indent + 4)
+        return (
+            opening + "\n" + pad + (",\n" + pad).join(items)
+            + "\n" + " " * indent + closing
+        )
+    return repr(value)
 
 
 def _format_observation_label(value: Any) -> Any:
@@ -237,16 +323,6 @@ class Summary:
                 for label, value in content:
                     prefix = f"  {label + ':':<{label_width}}"
                     value_text = _display(value)
-                    if (
-                        "breakpoint labels" in label.lower()
-                        and isinstance(value, (list, tuple))
-                        and all(
-                            isinstance(item, str)
-                            and not any(char in item for char in ",[]\n\r\"'")
-                            for item in value
-                        )
-                    ):
-                        value_text = "[" + ", ".join(value) + "]"
                     if len(prefix) + len(value_text) <= 80:
                         lines.append(prefix + value_text)
                     else:
@@ -403,11 +479,41 @@ class Summary:
 
 
 def _display(value):
+    """Render a value for human-readable reports.
+
+    ``None`` becomes ``"none"``, booleans become ``"yes"``/``"no"``, and
+    sequences are written as comma-separated values without brackets.
+    """
     if value is None:
-        return "None"
+        return "none"
     if isinstance(value, np.generic):
         value = value.item()
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, (list, tuple, np.ndarray)):
+        items = [_display(item) for item in value]
+        return ", ".join(items) if items else "none"
     return str(value)
+
+
+def _labels(values):
+    """Observation labels for display, with missing labels shown as N/A."""
+    return ["N/A" if value is None else value for value in values]
+
+
+def _ratio(value):
+    return "N/A" if value is None else f"{float(value):g}"
+
+
+def _range(value):
+    """Render a (start, end) search range as ``start to end``."""
+    if value is None:
+        return "N/A"
+    try:
+        start, end = value
+    except (TypeError, ValueError):
+        return _display(value)
+    return f"{_display(start)} to {_display(end)}"
 
 
 def _rank_triplets(data, n):
@@ -473,9 +579,16 @@ def _types(data, n):
 
 def _criterion(data):
     value = data.get("factor_criterion")
+    if value is None:
+        return "N/A"
     if isinstance(value, (int, np.integer)):
         return CRITERION_NAMES.get(int(value), str(value))
     return value
+
+
+def _sample_size(data):
+    T, N = data.get("T"), data.get("N")
+    return f"T = {'N/A' if T is None else T}, N = {'N/A' if N is None else N}"
 
 
 def _num(value):
@@ -486,7 +599,7 @@ def _percent(value):
     return f"{float(value) * 100:g}%" if value is not None else "N/A"
 
 
-def _class_table(summary, data, locations, multiple=False):
+def _class_table(summary, data, locations, multiple=False, labels=None):
     if (
         not data.get("classify", True)
         and not data.get("classification_completed", False)
@@ -496,19 +609,47 @@ def _class_table(summary, data, locations, multiple=False):
     ranks = _rank_triplets(data, len(locations))
     if not any(t is not None for t in types):
         return
-    headers = (["Break"] if multiple else []) + [
-        "Location",
-        "Type",
-        "r_j",
-        "r_{j+1}",
-        "r_{j,j+1}",
-    ]
+    labels = list(labels) if labels is not None else []
+    show_labels = len(labels) == len(locations) and any(
+        label is not None for label in labels
+    )
+    headers = (
+        (["Break"] if multiple else [])
+        + ["Location"]
+        + (["Label"] if show_labels else [])
+        + ["Type", "r(j)", "r(j+1)", "r(j,j+1)"]
+    )
     rows = []
     for i, loc in enumerate(locations):
         rank = ["N/A" if x is None else x for x in ranks[i]]
-        row = ([i + 1] if multiple else []) + [loc, types[i] or "N/A", *rank]
+        row = (
+            ([i + 1] if multiple else [])
+            + [loc]
+            + ([labels[i] if labels[i] is not None else "N/A"] if show_labels else [])
+            + [types[i] or "N/A", *rank]
+        )
         rows.append(row)
     summary.add_table("Break Classification", headers, rows)
+
+
+def _format_break_classification(data, locations):
+    """Render the same classification section used in result summaries."""
+    multiple = (
+        "breakpoints" in data
+        or "joint" in str(data.get("test_type", "")).lower()
+        or len(locations) > 1
+    )
+    labels = []
+    if data.get("_display_break_labels", True):
+        if multiple:
+            labels = _format_observation_labels(data.get("break_labels"))
+        else:
+            labels = [_format_observation_label(data.get("break_label"))]
+    report = Summary("")
+    _class_table(report, data, locations, multiple=multiple, labels=labels)
+    if not report.sections:
+        return "No breakpoint classification available."
+    return report.as_text().lstrip("\n")
 
 
 def _add_summary_notes(summary, n_sim=None):
@@ -518,8 +659,8 @@ def _add_summary_notes(summary, n_sim=None):
     if any(heading == "Break Classification" for heading, _, _ in summary.sections):
         notes.extend(
             [
-                "r_j, r_{j+1}: Effective numbers of factors in adjacent regimes.",
-                "r_{j,j+1}: Number of pseudo-factors in the combined adjacent regimes.",
+                "r(j), r(j+1): Effective numbers of factors in adjacent regimes.",
+                "r(j,j+1): Number of pseudo-factors in the combined adjacent regimes.",
             ]
         )
     if n_sim is not None:
@@ -540,15 +681,15 @@ def format_single_break_result_summary(result: dict[str, Any]) -> Summary:
         "Model Information",
         [
             (
-                ("Sample size", f"T = {result.get('T')}, N = {result.get('N')}"),
+                ("Sample size", _sample_size(result)),
                 ("Factor criterion", _criterion(result)),
             ),
             (
                 ("Max factors", result.get("max_factors")),
-                ("Trimming ratio", f"{float(trim):.4f}" if trim is not None else "N/A"),
+                ("Trimming ratio", _ratio(trim)),
             ),
             (
-                ("Search range", result.get("search_range")),
+                ("Search range", _range(result.get("search_range"))),
                 ("Estimated factors", result.get("estimated_factors")),
             ),
         ],
@@ -564,7 +705,7 @@ def format_single_break_result_summary(result: dict[str, Any]) -> Summary:
         breakpoint_fields = [
             (
                 "Candidate breakpoint under H1",
-                candidate_breakpoint if candidate_breakpoint is not None else "None",
+                candidate_breakpoint if candidate_breakpoint is not None else "none",
             ),
         ]
         candidate_label = (
@@ -577,7 +718,11 @@ def format_single_break_result_summary(result: dict[str, Any]) -> Summary:
         breakpoint_fields.append(
             (
                 "Accepted breakpoint",
-                accepted_breakpoint if accepted_breakpoint is not None else "None",
+                accepted_breakpoint
+                if accepted_breakpoint is not None
+                else "none (H0 not rejected)"
+                if reject is not None and not bool(reject)
+                else "none",
             )
         )
         accepted_label = (
@@ -621,7 +766,12 @@ def format_single_break_result_summary(result: dict[str, Any]) -> Summary:
     if test and not bool(result.get("reject_null")):
         loc = None
     if loc is not None:
-        _class_table(report, result, [loc])
+        label = (
+            _format_observation_label(result.get("break_label"))
+            if result.get("_display_break_labels", True)
+            else None
+        )
+        _class_table(report, result, [loc], labels=[label])
     n_sim = result.get("monte_carlo_replications") if test else None
     _add_summary_notes(report, n_sim)
     return report
@@ -647,12 +797,12 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
         "Model Information",
         [
             (
-                ("Sample size", f"T = {result.get('T')}, N = {result.get('N')}"),
+                ("Sample size", _sample_size(result)),
                 ("Factor criterion", _criterion(result)),
             ),
             (
                 ("Max factors", result.get("max_factors")),
-                ("Trimming ratio", f"{float(trim):.4f}" if trim is not None else "N/A"),
+                ("Trimming ratio", _ratio(trim)),
             ),
             (
                 ("Max breaks", result.get("max_break")),
@@ -719,26 +869,38 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
         breakpoint_fields = [
             (
                 "Candidate breakpoints under H1",
-                candidate_locations if candidate_locations else "None",
+                candidate_locations if candidate_locations else "none",
             ),
         ]
         if any(label is not None for label in candidate_labels) and candidate_locations:
-            breakpoint_fields.append(("Candidate breakpoint labels", candidate_labels))
+            breakpoint_fields.append(
+                ("Candidate breakpoint labels", _labels(candidate_labels))
+            )
         breakpoint_fields.append(
             (
                 "Accepted breakpoints",
-                accepted_for_report if accepted_for_report else "None",
+                accepted_for_report
+                if accepted_for_report
+                else "none (H0 not rejected)"
+                if reject is not None and not bool(reject)
+                else "none",
             )
         )
         if accepted_labels_for_report and any(
             label is not None for label in accepted_labels_for_report
         ):
             breakpoint_fields.append(
-                ("Accepted breakpoint labels", accepted_labels_for_report)
+                ("Accepted breakpoint labels", _labels(accepted_labels_for_report))
             )
         report.add_fields("Breakpoint Estimation", breakpoint_fields)
         if accepted_for_report:
-            _class_table(report, result, accepted_for_report, multiple=True)
+            _class_table(
+                report,
+                result,
+                accepted_for_report,
+                multiple=True,
+                labels=accepted_labels_for_report,
+            )
         n_sim = result.get("monte_carlo_replications")
     else:
         if n_breaks is None:
@@ -747,12 +909,14 @@ def format_multi_break_result_summary(result: dict[str, Any]) -> Summary:
             ("Number of breaks", n_breaks),
             (
                 "Estimated breakpoints",
-                accepted_locations if accepted_locations else "None",
+                accepted_locations if accepted_locations else "none",
             ),
         ]
         if any(label is not None for label in accepted_labels):
-            breakpoint_fields.append(("Breakpoint labels", accepted_labels))
+            breakpoint_fields.append(("Breakpoint labels", _labels(accepted_labels)))
         report.add_fields("Breakpoint Estimation", breakpoint_fields)
-        _class_table(report, result, accepted_locations, multiple=True)
+        _class_table(
+            report, result, accepted_locations, multiple=True, labels=accepted_labels
+        )
     _add_summary_notes(report, n_sim)
     return report

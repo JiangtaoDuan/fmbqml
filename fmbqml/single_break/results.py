@@ -7,91 +7,62 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pandas as pd
 
-import fmbqml.utils as U
-from fmbqml.utils.formatting import _format_observation_label
-from fmbqml.utils.result_formatting import compact_header, compact_lr_lines
+import fmbqml._utils as U
+from fmbqml._base import _BaseBreakResults
+from fmbqml._utils.formatting import _format_observation_label
+from fmbqml._utils.result_formatting import compact_header, compact_lr_lines
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
 
 
-class SingleBreakResults:
-    """Statistical result object with attribute-based access."""
+class SingleBreakResults(_BaseBreakResults):
+    """Result of a single-break analysis.
 
-    def __init__(self, results: dict[str, Any]) -> None:
-        if not isinstance(results, dict):
-            raise TypeError("results must be a dictionary of computed statistics.")
-        self._results: dict[str, Any] = deepcopy(results)
+    Result objects are snapshots: they are not changed by later calls on the
+    model. Quantities are available as attributes, the full content through
+    :meth:`to_dict`, the reported breakpoints as a data frame through
+    :meth:`to_frame`, and a formatted report through :meth:`summary`.
+    """
 
-    def _get(self, key: str, default: Any = None) -> Any:
-        """Internal lookup for display methods; not a public mapping API."""
-        return self._results.get(key, default)
+    _PUBLIC_FIELDS = (
+        "test_type",
+        "test_statistic",
+        "critical_value",
+        "significance_level",
+        "reject_null",
+        "breakpoint",
+        "break_label",
+        "candidate_breakpoint",
+        "candidate_break_label",
+        "break_type",
+        "regime_boundaries",
+        "regime_factors",
+        "n_regimes",
+        "classification_criteria",
+        "search_range",
+        "lr_profile",
+        "qml_profile",
+        "estimated_factors",
+        "factor_criterion",
+        "max_factors",
+        "trim_ratio",
+        "T",
+        "N",
+        "monte_carlo_replications",
+        "random_state",
+        "grid_size",
+        "runtime_seconds",
+    )
 
-    @property
-    def test_type(self) -> str | None:
-        """Analysis type that produced this result."""
-        return self._get("test_type")
+    def _reported_breakpoints(self) -> list[int]:
+        value = self._get("breakpoint")
+        return [] if value is None else [int(value)]
 
-    @property
-    def test_statistic(self) -> float | None:
-        """Observed likelihood-ratio test statistic, when available."""
-        return self._get("test_statistic")
+    def _reported_break_labels(self) -> list[Any]:
+        return [] if self._get("breakpoint") is None else [self._get("break_label")]
 
-    @property
-    def critical_value(self) -> float | None:
-        """Simulated critical value at the requested significance level."""
-        return self._get("critical_value")
-
-    @property
-    def reject_null(self) -> bool | None:
-        """Whether the null hypothesis is rejected; None when no test was performed."""
-        return self._get("reject_null")
-
-    @property
-    def estimated_factors(self) -> int | None:
-        """Number of pseudo-factors used in the analysis."""
-        return self._get("estimated_factors")
-
-    @property
-    def factor_criterion(self) -> Any:
-        """Criterion used to select the number of pseudo-factors."""
-        return self._get("factor_criterion")
-
-    @property
-    def max_factors(self) -> int | None:
-        """Maximum candidate number of pseudo-factors."""
-        return self._get("max_factors")
-
-    @property
-    def trim_ratio(self) -> float | None:
-        """Trimming proportion used to define the breakpoint search region."""
-        return self._get("trim_ratio")
-
-    @property
-    def significance_level(self) -> float | None:
-        """Significance level used for the hypothesis test, when available."""
-        return self._get("significance_level", self._get("alpha"))
-
-    @property
-    def runtime_seconds(self) -> float | None:
-        """Wall-clock runtime of the analysis, in seconds."""
-        return self._get("runtime_seconds")
-
-    @property
-    def T(self) -> int | None:
-        """Number of time observations in the input panel."""
-        return self._get("T")
-
-    @property
-    def N(self) -> int | None:
-        """Number of cross-sectional series in the input panel."""
-        return self._get("N")
-
-    @property
-    def classification_criteria(self) -> Any:
-        """Factor-count comparisons used to classify the breakpoints."""
-        return deepcopy(self._get("classification_criteria"))
 
     @property
     def breakpoint(self) -> int | None:
@@ -202,9 +173,7 @@ class SingleBreakResults:
                 )
             )
 
-            # Compact output reports accepted breakpoints only. Candidate
-            # locations under H1 remain available in summary(); when H0 is
-            # not rejected, no breakpoint is reported as accepted.
+            # Show the candidate when no breakpoint can be reported as accepted.
             if reject is not None and bool(reject):
                 breakpoint = self._get("breakpoint")
                 if breakpoint is None:
@@ -215,17 +184,25 @@ class SingleBreakResults:
                 breakpoint_label = "Accepted breakpoint"
 
             lines.append("")
-            lines.append(
-                f"{breakpoint_label}: "
-                f"{breakpoint if breakpoint is not None else 'None'}"
-            )
+            if breakpoint is not None:
+                lines.append(f"{breakpoint_label}: {breakpoint}")
+            else:
+                status = (
+                    "none (H0 not rejected)"
+                    if reject is not None and not bool(reject)
+                    else "none"
+                )
+                lines.append(f"{breakpoint_label}: {status}")
+                candidate = self._get("candidate_breakpoint")
+                if candidate is not None:
+                    lines.append(f"Candidate breakpoint under H1: {candidate}")
         else:
             if len(lines) > 2:
                 lines.append("")
             breakpoint = self._get("breakpoint")
             lines.append(
                 f"Estimated breakpoint: "
-                f"{breakpoint if breakpoint is not None else 'None'}"
+                f"{breakpoint if breakpoint is not None else 'none'}"
             )
 
         if breakpoint is not None and self._get("_display_break_labels", True):
@@ -250,29 +227,6 @@ class SingleBreakResults:
                 lines.append(f"Breakpoint type: {break_type}")
 
         return "\n".join(lines)
-
-    def __str__(self) -> str:
-        """Display a concise overview; call ``summary()`` for full details."""
-        return self._compact_text()
-
-    def __repr__(self) -> str:
-        """Use the concise overview in interactive Python sessions as well."""
-        return self._compact_text()
-
-    @property
-    def random_state(self) -> Any:
-        """Stored simulation setting, if available."""
-        return deepcopy(self._get("random_state"))
-
-    @property
-    def monte_carlo_replications(self) -> Any:
-        """Stored simulation setting, if available."""
-        return deepcopy(self._get("monte_carlo_replications"))
-
-    @property
-    def grid_size(self) -> int | None:
-        """Grid size used for LR critical-value simulation, when available."""
-        return self._get("grid_size")
 
     def summary(self, include_labels: bool = True) -> U.Summary:
         """Return a structured summary of the stored QML estimate or LR test.

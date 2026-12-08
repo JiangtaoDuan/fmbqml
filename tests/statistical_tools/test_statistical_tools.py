@@ -7,11 +7,11 @@ import pytest
 
 import fmbqml.statistical_tools.critical_values as critical_module
 import fmbqml.statistical_tools.hac as hac_module
-from fmbqml.statistical_tools import select_critical_value
 from fmbqml.statistical_tools.brownian import simulate_brownian_motion
 from fmbqml.statistical_tools.critical_values import (
     bridge_score_matrix,
     joint_sup_lr_cv,
+    select_critical_value,
     simulate_single_sup_lr_critical_values,
 )
 from fmbqml.statistical_tools.hac import hac_newey_west_94
@@ -101,9 +101,7 @@ def test_select_critical_value_function():
 
 
 def test_critical_value_diagnostics_use_logging(monkeypatch, caplog, capsys):
-    monkeypatch.setattr(
-        critical_module, "factor_long_run_covariance", lambda _: np.eye(2)
-    )
+    monkeypatch.setattr(critical_module, "factor_long_run_covariance", lambda _: np.eye(2))
     monkeypatch.setattr(
         critical_module,
         "simulate_single_sup_lr_critical_values",
@@ -173,9 +171,7 @@ def test_single_simulation_matches_grid_by_grid_reference():
 def test_simulation_trim_grid_handles_near_integer_product(monkeypatch):
     motion = np.zeros((1, 100))
     motion[0, 19] = 1.0
-    monkeypatch.setattr(
-        critical_module, "simulate_brownian_motion", lambda *a, **k: motion
-    )
+    monkeypatch.setattr(critical_module, "simulate_brownian_motion", lambda *a, **k: motion)
     _, simulated = simulate_single_sup_lr_critical_values(
         np.eye(1), 0.20000000000000004, n_sim=1, grid_size=100, n_jobs=1
     )

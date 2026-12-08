@@ -4,7 +4,7 @@ import itertools
 
 import numpy as np
 
-from ..utils.validation import (
+from .._utils.validation import (
     validate_break_dimensions,
     validate_mixed_break_types,
     validate_rotation_matrix,

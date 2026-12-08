@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from fmbqml import SingleBreakQML
-from fmbqml.utils.breakpoint_utils import map_breakpoint_to_label
+from fmbqml._utils.breakpoint_utils import map_breakpoint_to_label
 
 from ._helpers import generate_panel_data, make_panel_data
 
@@ -23,9 +23,9 @@ def test_single_model_init_with_valid_numpy_array():
     assert model.N == 100
     assert model.trim_ratio == 0.3
     assert model.max_factors == 5
-    assert model.factor_criterion == 2
-    assert model.is_tested is False
-    assert model._test_results == {}
+    assert model.factor_criterion == "IC3"
+    assert model._last_result is None
+    assert model._last_result is None
 
 
 def test_single_model_init_with_valid_dataframe():
@@ -129,12 +129,12 @@ def test_set_data_updates_shape_and_resets_state():
 
     assert model.T == 100
     assert model.N == 100
-    assert model.is_tested is False
-    assert model._test_results == {}
+    assert model._last_result is None
+    assert model._last_result is None
     assert model._F_hat is None
     assert model._L_hat is None
     assert model._VNT is None
-    assert model._nbhat_r is None
+    assert model._n_factors is None
 
 
 def test_single_model_set_data_invalid_reverts_state():
@@ -157,7 +157,7 @@ def test_set_parameters_updates_values():
     X = generate_panel_data()
     model = SingleBreakQML(X)
 
-    model.set_parameters(
+    model.set_params(
         trim_ratio=0.2,
         max_factors=4,
         factor_criterion="PC1",
@@ -165,9 +165,9 @@ def test_set_parameters_updates_values():
 
     assert model.trim_ratio == 0.2
     assert model.max_factors == 4
-    assert model.factor_criterion == 3
-    assert model.is_tested is False
-    assert model._test_results == {}
+    assert model.factor_criterion == "PC1"
+    assert model._last_result is None
+    assert model._last_result is None
 
 
 def test_set_parameters_invalid_trim_ratio_reverts_state():
@@ -184,7 +184,7 @@ def test_set_parameters_invalid_trim_ratio_reverts_state():
     old_factor_criterion = model.factor_criterion
 
     with pytest.raises(ValueError):
-        model.set_parameters(trim_ratio=0.6)
+        model.set_params(trim_ratio=0.6)
 
     assert model.trim_ratio == old_trim_ratio
     assert model.max_factors == old_max_factors
@@ -193,21 +193,21 @@ def test_set_parameters_invalid_trim_ratio_reverts_state():
 
 def test_configuration_direct_assignment_and_get_parameters():
     model = SingleBreakQML(make_panel_data(), max_factors=3)
-    initial = model.get_parameters()
+    initial = model.get_params()
     assert set(initial) == {"trim_ratio", "max_factors", "factor_criterion"}
     initial["max_factors"] = 123
     assert model.max_factors == 3  # Returned mapping is independent.
     model._F_hat = np.ones((model.T, 1))
-    model._test_results = {"breakpoint": 5}
+    model._last_result = {"breakpoint": 5}
     model.trim_ratio = 0.2
     assert model.trim_ratio == 0.2
-    assert model._F_hat is None and model._test_results == {}
+    assert model._F_hat is None and model._last_result is None
     model.factor_criterion = "PC1"
-    assert model.get_parameters()["factor_criterion"] == 3
-    model._test_results = {"breakpoint": 5}
+    assert model.get_params()["factor_criterion"] == "PC1"
+    model._last_result = {"breakpoint": 5}
     with pytest.raises(ValueError):
         model.trim_ratio = 0.8
-    assert model.trim_ratio == 0.2 and model._test_results == {"breakpoint": 5}
+    assert model.trim_ratio == 0.2 and model._last_result == {"breakpoint": 5}
     with pytest.raises(AttributeError):
         model.T = 10
     with pytest.raises(AttributeError):
@@ -229,8 +229,7 @@ def test_classify_break_requires_stored_estimated_breakpoint():
         np.arange(80, dtype=float).reshape(20, 4),
         max_factors=2,
     )
-    model._last_result_type = "test"
-    model._test_results = {"breakpoint": None, "candidate_breakpoint": 7}
+    model._last_result = {"breakpoint": None, "candidate_breakpoint": 7}
 
     with pytest.raises(ValueError, match="No estimated breakpoint"):
         model.classify_break()

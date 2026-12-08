@@ -5,13 +5,13 @@ from itertools import combinations, pairwise
 import numpy as np
 import pytest
 
-from fmbqml.utils.breakpoint_utils import (
+from fmbqml._utils.breakpoint_utils import (
     calculate_break_range,
     ceil_fraction,
     compute_min_segment_length,
 )
-from fmbqml.utils.partition import optimize_additive_partition
-from fmbqml.utils.safe_logdet import safe_logdet
+from fmbqml._utils.partition import optimize_additive_partition
+from fmbqml._utils.safe_logdet import safe_logdet
 
 
 @pytest.mark.parametrize("maximize,sentinel", [(False, np.inf), (True, -np.inf)])
@@ -63,8 +63,7 @@ def test_partition_matches_brute_force_for_three_segments(maximize):
 @pytest.mark.parametrize("maximize", [False, True])
 def test_partition_ties_choose_first_candidate(maximize):
     assert optimize_additive_partition(np.zeros((11, 11)), 3, 2, maximize) == (
-        0.0,
-        [2, 4],
+        0.0, [2, 4]
     )
 
 

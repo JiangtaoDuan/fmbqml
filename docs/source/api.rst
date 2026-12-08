@@ -1,9 +1,22 @@
 API reference
 =============
 
-The public API consists of model classes, result classes, and simulation
-functions. Select a section below to inspect signatures, parameters,
-attributes, and methods.
+The public API consists of model classes, result classes, simulation
+functions, and documented low-level functions. Objects that are not listed
+on this page, including the ``fmbqml._utils`` package and names that begin
+with an underscore, are internal and may change without notice.
+
+Design
+------
+
+``fmbqml`` follows a model/result design similar to ``statsmodels``. A model
+object (``SingleBreakQML`` or ``MultiBreakQML``) holds a validated panel and
+its configuration. Each analysis method returns a new result object
+(``SingleBreakResults`` or ``MultiBreakResults``), which is an immutable
+snapshot: later calls on the model never change it. Configuration is read
+with ``get_params()`` and changed with ``set_params()``; changing the
+configuration or the data clears all cached quantities. Model and result
+objects can be saved with the standard :mod:`pickle` module.
 
 Model classes
 -------------
@@ -13,9 +26,9 @@ SingleBreakQML
 
 .. autoclass:: fmbqml.SingleBreakQML
    :class-doc-from: both
-   :members: lr_test, estimate_breakpoint, classify_break, get_data, get_factor_estimates, get_parameters, set_data, set_parameters, factors_, factor_loadings_, X
+   :members: lr_test, estimate_breakpoint, classify_break, get_data, get_factor_estimates, get_params, set_data, set_params, factors, factor_loadings, X
+   :inherited-members:
    :member-order: alphabetical
-   :show-inheritance:
 
 Basic usage
 ^^^^^^^^^^^
@@ -43,9 +56,25 @@ MultiBreakQML
 
 .. autoclass:: fmbqml.MultiBreakQML
    :class-doc-from: both
-   :members: estimate_breaks_jointly, joint_sup_lr_test, classify_joint_breaks, get_data, get_factor_estimates, get_parameters, set_data, set_parameters, factors_, factor_loadings_, X
+   :members: estimate_breaks_jointly, joint_sup_lr_test, classify_joint_breaks, get_data, get_factor_estimates, get_params, set_data, set_params, factors, factor_loadings, X
+   :inherited-members:
    :member-order: alphabetical
-   :show-inheritance:
+
+Factor normalization
+^^^^^^^^^^^^^^^^^^^^
+
+``factors`` and the ``F_hat`` returned by ``get_factor_estimates()`` use
+the principal-component scaling of ``estimate_panel_factors()``. For
+``T < N``, the factors satisfy :math:`F^\mathsf{T}F/T = I` up to numerical
+precision. For ``T >= N``, the loadings are normalized instead, and the
+factor second-moment matrix is not generally the identity. In contrast,
+``SingleBreakQML`` returns factor-normalized estimates.
+
+``joint_sup_lr_test()`` normalizes the estimated factors internally before
+computing the test. ``estimate_breaks_jointly()`` constructs its own
+normalized factors from the panel; they are separate from the model's cached
+``factors``. These procedures do not change the factors returned by the
+property or ``get_factor_estimates()``.
 
 Basic usage
 ^^^^^^^^^^^
@@ -107,17 +136,35 @@ reference:
   ``candidate_break_label``.
 * **Factor information:** ``estimated_factors``, ``factor_criterion``, and
   ``max_factors``.
-* **Diagnostic information:** ``lr_profile``, ``qml_profile``, and
-  ``classification_criteria``.
+* **Classification information:** ``break_types``, ``regime_boundaries``,
+  ``regime_factors``, ``n_regimes``, and ``classification_criteria``.
+* **Diagnostic information:** ``lr_profile`` and ``qml_profile``.
 * **Sample and computation information:** ``T``, ``N``, ``trim_ratio``,
   ``runtime_seconds``, ``random_state``, ``monte_carlo_replications``, and
   ``grid_size``.
 
-Use ``summary()`` for a detailed report. ``plot_lr_profile()`` and
+``test_type`` is ``lr_test`` for an LR test and ``estimate_breakpoint`` for
+direct QML breakpoint estimation.
+
+Use ``to_frame()`` for a data frame with one row per reported breakpoint and
+``to_dict()`` for the documented result fields as a dictionary
+(``to_dict(include_diagnostics=True)`` includes stored non-private diagnostic
+fields). The documented fields have the same values in both modes. Its compact
+display marks the start of internal diagnostics, and the original classification
+records are available under ``classification_records``. These internal details
+are intended for debugging and reproducibility checks.
+In the terminal, ``to_frame()`` shortens ``factors_before`` and
+``factors_after`` to ``before`` and ``after``, and hides the label column
+when no meaningful labels are available. The data frame retains its original
+column names and label values.
+The default dictionary omits missing fields and labels hidden in result displays. Use
+``summary()`` for a detailed
+report. ``plot_lr_profile()`` and
 ``plot_qml_profile()`` visualize the corresponding stored profiles.
 
-.. autoclass:: fmbqml.single_break.results.SingleBreakResults
+.. autoclass:: fmbqml.SingleBreakResults
    :members:
+   :inherited-members:
    :member-order: alphabetical
 
 MultiBreakResults
@@ -129,8 +176,9 @@ sup-LR testing. Its main attributes are grouped below for easier reference:
 * **Test information:** ``test_type``, ``test_statistic``, ``critical_value``,
   ``reject_null``, and ``significance_level``.
 * **Breakpoint information:** ``breakpoints``, ``candidate_breakpoints``,
-  ``break_labels``, ``candidate_break_labels``, ``break_types``, and
-  ``n_breaks``.
+  ``break_labels``, ``candidate_break_labels``, and ``n_breaks``.
+* **Classification information:** ``break_types``, ``regime_boundaries``,
+  ``regime_factors``, ``n_regimes``, and ``classification_criteria``.
 * **Model-selection information:** ``ic_path``, ``max_break``, ``min_break``,
   and ``min_segment_length``.
 * **Factor information:** ``estimated_factors``, ``factor_criterion``, and
@@ -139,12 +187,29 @@ sup-LR testing. Its main attributes are grouped below for easier reference:
   ``runtime_seconds``, ``random_state``, ``monte_carlo_replications``, and
   ``grid_size``.
 
-Use ``summary()`` for a detailed report. ``format_ic_path_table()`` provides
+``test_type`` is ``joint_sup_lr`` for a joint LR test and ``mqml_joint`` for
+joint QML estimation.
+
+Use ``to_frame()`` for a data frame with one row per reported breakpoint and
+``to_dict()`` for the documented result fields as a dictionary
+(``to_dict(include_diagnostics=True)`` includes stored non-private diagnostic
+fields). The documented fields have the same values in both modes. Its compact
+display marks the start of internal diagnostics, and the original classification
+records are available under ``classification_records``. These internal details
+are intended for debugging and reproducibility checks.
+In the terminal, ``to_frame()`` shortens ``factors_before`` and
+``factors_after`` to ``before`` and ``after``, and hides the label column
+when no meaningful labels are available. The data frame retains its original
+column names and label values.
+The default dictionary omits missing fields and labels hidden in result displays. Use
+``summary()`` for a detailed
+report. ``format_ic_path_table()`` provides
 a formatted text representation of the information-criterion path, while
 ``plot_ic_path()`` visualizes the stored path without rerunning the estimation.
 
-.. autoclass:: fmbqml.multiple_break.results.MultiBreakResults
+.. autoclass:: fmbqml.MultiBreakResults
    :members:
+   :inherited-members:
    :member-order: alphabetical
 
 Simulation functions
@@ -160,3 +225,51 @@ sample endpoint; its length is the number of breaks.
 .. autofunction:: fmbqml.datasets.sim_rotational
 
 .. autofunction:: fmbqml.datasets.sim_mixed
+
+Low-level functions
+-------------------
+
+These functions operate directly on panels or estimated factors. They are
+the building blocks of the model classes and are useful for simulation
+studies and custom procedures.
+
+Factor estimation
+~~~~~~~~~~~~~~~~~
+
+.. autofunction:: fmbqml.factor_tools.bai_ng_factor_count
+
+.. autofunction:: fmbqml.factor_tools.estimate_panel_factors
+
+.. autofunction:: fmbqml.factor_tools.estimate_panel_factor_norm
+
+.. autofunction:: fmbqml.factor_tools.normalize_factor_criterion
+
+.. autofunction:: fmbqml.factor_tools.get_criterion_name
+
+Single-break building blocks
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. autofunction:: fmbqml.single_break.calculate_break_range
+
+.. autofunction:: fmbqml.single_break.compute_single_break_qml_profile
+
+Multiple-break building blocks
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. autofunction:: fmbqml.multiple_break.compute_min_segment_length
+
+.. autofunction:: fmbqml.multiple_break.build_qml_cost_matrix
+
+.. autofunction:: fmbqml.multiple_break.find_min_qml
+
+Critical values and long-run covariance
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: fmbqml.statistical_tools
+   :members:
+   :member-order: alphabetical
+
+Break classification
+~~~~~~~~~~~~~~~~~~~~
+
+.. autofunction:: fmbqml.break_tools.classify_breakpoint_result

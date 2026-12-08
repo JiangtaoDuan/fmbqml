@@ -21,6 +21,13 @@ def estimate_panel_factors(X, r):
         Estimated factor loadings.
     VNT : ndarray of shape (r, r)
         Diagonal matrix of eigenvalues.
+
+    Notes
+    -----
+    If ``T < N``, the factors satisfy ``factor.T @ factor / T = I`` up to
+    numerical precision. If ``T >= N``, the loadings instead satisfy
+    ``lambda_.T @ lambda_ / N = I``; the factors are not generally normalized
+    to have an identity second-moment matrix.
     """
 
     T, N = X.shape

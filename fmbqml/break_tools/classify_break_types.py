@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-import fmbqml.utils as U
+import fmbqml._utils as U
 from fmbqml.factor_tools.nb_factors import bai_ng_factor_count
 
 

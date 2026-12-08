@@ -40,7 +40,7 @@ summary. The corresponding result attributes, such as ``break_label`` or
 ``break_labels`` and their candidate counterparts, remain available even
 when their labels are omitted from the display.
 
-For multiple breakpoints, missing or blank labels are displayed as ``None``
+For multiple breakpoints, missing or blank labels are displayed as ``N/A``
 placeholders when other labels are available, preserving their correspondence
 with the breakpoint positions. Result attributes preserve nonmissing labels;
 missing index values are represented by ``None``.
@@ -298,11 +298,12 @@ output includes:
 .. code-block:: text
 
    Number of breaks: 1
-   Estimated breakpoints: [60]
+   Estimated breakpoints: 60
 
-The detailed summary uses the same field names and represents the breakpoint
-positions as a list. When no break is selected, both displays show ``None``
-for the estimated breakpoints.
+The detailed summary uses the same field names and displays breakpoint
+positions as comma-separated values. When no break is selected, both displays
+show ``none`` for the estimated breakpoints. The ``breakpoints`` attribute
+remains a list.
 
 The default ``min_break=0`` allows the no-break specification to be selected.
 Set ``min_break`` to a positive integer only when the application requires a

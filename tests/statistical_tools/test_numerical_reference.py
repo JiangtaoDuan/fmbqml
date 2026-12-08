@@ -57,7 +57,10 @@ def test_joint_lr_and_simulated_critical_values_against_reference():
     )
     assert result["breakpoints"] == [40]
     assert result["test_statistic"] == pytest.approx(9.917383631547388, abs=1e-8)
-    assert result["critical_value"] == pytest.approx(13.66295571090166, abs=1e-8)
+    # Reference value after sign normalization of the factors (fmbqml 0.1.9).
+    # Version 0.1.8 used the factor signs as returned by the SVD and gave
+    # 13.66295571090166 for this input.
+    assert result["critical_value"] == pytest.approx(13.46974172271802, abs=1e-8)
     assert not result["reject_null"]
     cv, simulated = simulate_single_sup_lr_critical_values(
         np.eye(1),

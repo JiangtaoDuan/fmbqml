@@ -39,13 +39,13 @@ def test_lr_test_runs_and_returns_result(monkeypatch):
     assert "candidate_breaks" in result
     assert "lr_profile" in result
     assert "qml_profile" in result
-    assert result["factor_criterion"] == 4
+    assert result["factor_criterion"] == "PC2"
     assert result["significance_level"] == 0.05
     assert result["critical_value"] == 2.0
     assert result["monte_carlo_replications"] == 5000
     assert result["random_state"] is None
     assert isinstance(result["reject_null"], (bool, np.bool_))
-    assert model.is_tested is True
+    assert model._last_result["test_type"] == "lr_test"
 
 
 def test_lr_test_rejects_and_classifies(monkeypatch):
@@ -77,7 +77,7 @@ def test_lr_test_rejects_and_classifies(monkeypatch):
     assert bool(result["reject_null"]) is True
     assert result["breakpoint"] is not None
     assert result["candidate_breakpoint"] == result["breakpoint"]
-    assert model._test_results["break_type"] == "Type 2: rotational"
+    assert model._last_result["break_type"] == "Type 2: rotational"
 
 
 def test_lr_test_non_rejection_keeps_candidate(monkeypatch):
@@ -116,8 +116,8 @@ def test_lr_profile_property_after_lr_test(monkeypatch):
     monkeypatch.setattr(qml_module, "critical_value_lr_hac_m", fake_cv)
 
     model.lr_test(alpha=0.05, classify=False)
-    lr_profile = SingleBreakResults(model._get_active_results()).lr_profile
+    lr_profile = SingleBreakResults(model._last_result).lr_profile
 
     assert isinstance(lr_profile, pd.DataFrame)
     assert list(lr_profile.columns) == ["candidate_break", "lr_statistic"]
-    assert len(lr_profile) == len(model._get_active_results()["candidate_breaks"])
+    assert len(lr_profile) == len(model._last_result["candidate_breaks"])

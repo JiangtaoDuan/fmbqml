@@ -8,6 +8,7 @@ from .breakpoint_utils import (
 )
 from .criteria import (
     CRITERION_NAMES,
+    get_criterion_name,
     normalize_factor_criterion,
 )
 from .data_input import (
@@ -50,6 +51,7 @@ __all__ = [
     "has_meaningful_row_labels",
     "map_breakpoint_to_label",
     "map_breakpoints_to_labels",
+    "get_criterion_name",
     "normalize_factor_criterion",
     "optimize_additive_partition",
     "plot_ic_path",

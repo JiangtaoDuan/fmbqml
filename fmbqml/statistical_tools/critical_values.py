@@ -24,10 +24,10 @@ from numbers import Integral, Real
 import numpy as np
 from joblib import Parallel, delayed
 
+from fmbqml._utils.breakpoint_utils import ceil_fraction
+from fmbqml._utils.partition import optimize_additive_partition
 from fmbqml.statistical_tools.brownian import simulate_brownian_motion
 from fmbqml.statistical_tools.hac import hac_newey_west_94
-from fmbqml.utils.breakpoint_utils import ceil_fraction
-from fmbqml.utils.partition import optimize_additive_partition
 
 _logger = logging.getLogger(__name__)
 
@@ -75,10 +75,45 @@ def factor_product_deviations(F_hat: np.ndarray) -> np.ndarray:
     return products.reshape(T, r * r, order="F")
 
 
+def orient_factors(F_hat: np.ndarray) -> np.ndarray:
+    """Fix the sign of each estimated factor.
+
+    Principal-component factors are identified only up to sign, and the sign
+    returned by the SVD depends on the linear-algebra library of the platform.
+    Each column is multiplied by -1 when necessary so that its entry with the
+    largest absolute value is positive.
+
+    Parameters
+    ----------
+    F_hat : ndarray of shape (T, r)
+        Estimated factors, with observations in rows.
+
+    Returns
+    -------
+    ndarray of shape (T, r)
+        Sign-normalized copy of ``F_hat``.
+    """
+    F_hat = np.asarray(F_hat, dtype=float)
+    if F_hat.ndim != 2:
+        raise ValueError("F_hat must be a 2D array.")
+    if F_hat.shape[0] == 0 or F_hat.shape[1] == 0:
+        return F_hat.copy()
+    columns = np.arange(F_hat.shape[1])
+    anchors = F_hat[np.argmax(np.abs(F_hat), axis=0), columns]
+    return F_hat * np.where(anchors < 0.0, -1.0, 1.0)
+
+
 def factor_long_run_covariance(
     F_hat: np.ndarray, project_psd: bool = False
 ) -> np.ndarray:
     """Estimate the HAC long-run covariance of factor-product deviations.
+
+    The Newey-West (1994) automatic bandwidth is not invariant to the signs
+    of the factors, because flipping one factor changes the sign of its cross
+    products ``F_it F_jt``. The factors are therefore sign-normalized with
+    :func:`orient_factors` before the HAC estimate is computed, so that the
+    resulting critical values do not depend on the SVD routine of the
+    platform.
 
     Parameters
     ----------
@@ -93,9 +128,9 @@ def factor_long_run_covariance(
     -------
     ndarray of shape (r**2, r**2)
         Symmetric Newey-West HAC estimate for
-        ``vec(F_t F_t' - I_r)``.
+        ``vec(F_t F_t' - I_r)`` computed from the sign-normalized factors.
     """
-    vectorized = factor_product_deviations(F_hat)
+    vectorized = factor_product_deviations(orient_factors(F_hat))
     T = vectorized.shape[0]
     omega = hac_newey_west_94(
         vectorized,
@@ -226,8 +261,8 @@ def critical_value_lr_hac_m(
 
     This is the public high-level helper used by
     :meth:`~fmbqml.single_break.SingleBreakQML.lr_test`.  It estimates the HAC
-    matrix from ``F_hat`` and then calls
-    :func:`simulate_single_sup_lr_critical_values`.  It is intentionally
+    matrix from ``F_hat`` and then calls the internal single-break
+    critical-value simulator.  It is intentionally
     single-break-specific; joint tests with ``n_breaks > 1`` must use
     :func:`joint_sup_lr_cv`.
 
@@ -482,11 +517,8 @@ def select_critical_value(cv, alpha: float) -> float:
 
 
 __all__ = [
-    "bridge_score_matrix",
     "critical_value_lr_hac_m",
     "factor_long_run_covariance",
-    "factor_product_deviations",
     "joint_sup_lr_cv",
-    "select_critical_value",
-    "simulate_single_sup_lr_critical_values",
+    "orient_factors",
 ]

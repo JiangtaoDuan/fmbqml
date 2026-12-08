@@ -8,7 +8,7 @@ from fmbqml.statistical_tools.critical_values import (
     bridge_score_matrix,
     simulate_single_sup_lr_critical_values,
 )
-from fmbqml.utils.partition import optimize_additive_partition
+from fmbqml._utils.partition import optimize_additive_partition
 
 
 def _loop_brownian(t, n, dim, rng):

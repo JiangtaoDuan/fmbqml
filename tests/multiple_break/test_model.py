@@ -6,7 +6,7 @@ import pytest
 
 import fmbqml.multiple_break.model as mqml_module
 from fmbqml import MultiBreakQML
-from fmbqml.utils.breakpoint_utils import map_breakpoints_to_labels
+from fmbqml._utils.breakpoint_utils import map_breakpoints_to_labels
 
 from ._helpers import fake_estimate_panel_factors, generate_panel_data
 
@@ -14,14 +14,7 @@ from ._helpers import fake_estimate_panel_factors, generate_panel_data
 def test_breakpoint_label_mapping_keeps_missing_positions():
     index = pd.Index(["first", None, np.nan, pd.NaT, pd.NA, "last"], dtype=object)
     assert map_breakpoints_to_labels([1, 2, 3, 4, 5, 6, 7, None], index) == [
-        "first",
-        None,
-        None,
-        None,
-        None,
-        "last",
-        None,
-        None,
+        "first", None, None, None, None, "last", None, None
     ]
     assert map_breakpoints_to_labels(None, index) == []
     assert map_breakpoints_to_labels([1], None) == []
@@ -37,13 +30,13 @@ def test_multiple_model_init_with_valid_numpy_array():
     assert model.N == 20
     assert model.max_break == 3
     assert model.max_factors == 10
-    assert model.factor_criterion == 2
+    assert model.factor_criterion == "IC3"
     assert model.trim_ratio == 0.1
-    assert model.joint_estimated is False
-    assert model._joint_results == {}
-    assert model._index is None
+    assert model._last_result is None
+    assert model._last_result is None
+    assert model._row_index is None
     assert model._is_dataframe is False
-    assert map_breakpoints_to_labels([1, 10], model._index) == []
+    assert map_breakpoints_to_labels([1, 10], model._row_index) == []
 
 
 def test_multiple_model_init_with_valid_dataframe():
@@ -65,7 +58,7 @@ def test_multiple_model_init_with_valid_dataframe():
     assert isinstance(returned, pd.DataFrame)
     assert returned.shape == X.shape
 
-    assert map_breakpoints_to_labels([1, 10], model._index) == [
+    assert map_breakpoints_to_labels([1, 10], model._row_index) == [
         index[0],
         index[9],
     ]
@@ -142,9 +135,8 @@ def test_set_data_updates_shape_and_resets_results():
     X = generate_panel_data(T=100, N=12)
     model = MultiBreakQML(X, max_break=2, max_factors=4)
 
-    model.joint_estimated = True
-    model._joint_results = {"breakpoints": [20]}
-    model._r_hat = 2
+    model._last_result = {"breakpoints": [20]}
+    model._n_factors = 2
     model._F_hat = np.ones((100, 2))
     model._L_hat = np.ones((12, 2))
     model._VNT = np.eye(2)
@@ -154,9 +146,9 @@ def test_set_data_updates_shape_and_resets_results():
 
     assert model.T == 80
     assert model.N == 12
-    assert model.joint_estimated is False
-    assert model._joint_results == {}
-    assert model._r_hat is None
+    assert model._last_result is None
+    assert model._last_result is None
+    assert model._n_factors is None
     assert model._F_hat is None
     assert model._L_hat is None
     assert model._VNT is None
@@ -182,10 +174,9 @@ def test_set_parameters_updates_values_and_resets_results():
     X = generate_panel_data()
     model = MultiBreakQML(X, max_break=2, max_factors=5, factor_criterion=0)
 
-    model.joint_estimated = True
-    model._joint_results = {"breakpoints": [20]}
+    model._last_result = {"breakpoints": [20]}
 
-    model.set_parameters(
+    model.set_params(
         max_break=4,
         max_factors=6,
         factor_criterion="PC1",
@@ -193,10 +184,10 @@ def test_set_parameters_updates_values_and_resets_results():
 
     assert model.max_break == 4
     assert model.max_factors == 6
-    assert model.factor_criterion == 3
+    assert model.factor_criterion == "PC1"
     assert model.trim_ratio == 0.1
-    assert model.joint_estimated is False
-    assert model._joint_results == {}
+    assert model._last_result is None
+    assert model._last_result is None
 
 
 def test_set_parameters_invalid_reverts_state():
@@ -207,7 +198,7 @@ def test_set_parameters_invalid_reverts_state():
     old_max_factors = model.max_factors
     old_factor_criterion = model.factor_criterion
     with pytest.raises(ValueError):
-        model.set_parameters(max_break=-1)
+        model.set_params(max_break=-1)
 
     assert model.max_break == old_max_break
     assert model.max_factors == old_max_factors
@@ -221,7 +212,7 @@ def test_get_factor_estimates_computes_and_returns_dict(monkeypatch):
     def fake_bai_ng_factor_count(X, max_factors):
         return {"khat": [2, 3, 2, 2, 2, 2, 2, 2]}
 
-    monkeypatch.setattr(mqml_module, "bai_ng_factor_count", fake_bai_ng_factor_count)
+    monkeypatch.setattr("fmbqml._base.bai_ng_factor_count", fake_bai_ng_factor_count)
     monkeypatch.setattr(
         mqml_module, "estimate_panel_factors", fake_estimate_panel_factors
     )
@@ -233,7 +224,7 @@ def test_get_factor_estimates_computes_and_returns_dict(monkeypatch):
     assert result["F_hat"].shape == (80, 3)
     assert result["L_hat"].shape == (12, 3)
     assert result["VNT"].shape == (3, 3)
-    assert result["factor_criterion"] == 1
+    assert result["factor_criterion"] == "IC2"
 
 
 def test_multiple_break_public_boolean_options_are_validated():
@@ -252,7 +243,7 @@ def test_multiple_break_public_boolean_options_are_validated():
 
 def test_configuration_direct_assignment_and_get_parameters():
     model = MultiBreakQML(generate_panel_data(), max_break=2, max_factors=5)
-    initial = model.get_parameters()
+    initial = model.get_params()
     assert set(initial) == {
         "max_break",
         "trim_ratio",
@@ -262,18 +253,17 @@ def test_configuration_direct_assignment_and_get_parameters():
     initial["max_break"] = 123
     assert model.max_break == 2
     model._F_hat = np.ones((model.T, 1))
-    model._joint_results = {"breakpoints": [20]}
-    model.joint_estimated = True
+    model._last_result = {"breakpoints": [20]}
     model.max_break = 3
     assert model.max_break == 3
-    assert model._F_hat is None and model._joint_results == {}
-    assert not model.joint_estimated
+    assert model._F_hat is None and model._last_result is None
+    assert model._last_result is None
     model.factor_criterion = "PC1"
-    assert model.get_parameters()["factor_criterion"] == 3
-    model._joint_results = {"breakpoints": [20]}
+    assert model.get_params()["factor_criterion"] == "PC1"
+    model._last_result = {"breakpoints": [20]}
     with pytest.raises(ValueError):
         model.max_break = -1
-    assert model.max_break == 3 and model._joint_results == {"breakpoints": [20]}
+    assert model.max_break == 3 and model._last_result == {"breakpoints": [20]}
     with pytest.raises(AttributeError):
         model.N = 10
     with pytest.raises(AttributeError):
@@ -282,13 +272,13 @@ def test_configuration_direct_assignment_and_get_parameters():
 
 def test_factor_matrix_properties_return_independent_copies():
     model = MultiBreakQML(generate_panel_data(T=80, N=12), max_break=2, max_factors=5)
-    model._r_hat = 2
+    model._n_factors = 2
     model._F_hat = np.arange(model.T * 2, dtype=float).reshape(model.T, 2)
     model._L_hat = np.arange(model.N * 2, dtype=float).reshape(model.N, 2)
     model._VNT = np.eye(2)
 
-    factors = model.factors_
-    loadings = model.factor_loadings_
+    factors = model.factors
+    loadings = model.factor_loadings
 
     assert factors.shape == (model.T, 2)
     assert loadings.shape == (model.N, 2)

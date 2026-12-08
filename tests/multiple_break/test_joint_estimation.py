@@ -39,8 +39,8 @@ def test_joint_feasibility_accounts_for_estimated_factor_count():
 
     with pytest.raises(ValueError, match="min_break=5 is infeasible"):
         model.estimate_breaks_jointly(min_break=5, classify=False)
-    assert model.joint_estimated
-    assert MultiBreakResults(model._joint_results).breakpoints == result.breakpoints
+    assert model._last_result["test_type"] == "mqml_joint"
+    assert MultiBreakResults(model._last_result).breakpoints == result.breakpoints
 
     with pytest.raises(ValueError, match="infeasible with 4 estimated factors"):
         model.joint_sup_lr_test(n_breaks=5, n_sim=2, classify=False, n_jobs=1)
@@ -122,9 +122,9 @@ def test_joint_estimate_runs_and_returns_result(monkeypatch):
     assert result["breakpoints"] == [15, 40]
     assert "break_labels" not in result
     assert result["n_breaks"] == 2
-    assert result["factor_criterion"] == 1
+    assert result["factor_criterion"] == "IC2"
     assert result["ic_path"] == make_fake_ic_path()
-    assert model.joint_estimated is True
+    assert model._last_result["test_type"] == "mqml_joint"
 
 
 def test_joint_estimate_dataframe_break_labels(monkeypatch):
@@ -206,7 +206,7 @@ def test_plot_ic_path_after_joint_estimation(monkeypatch):
         classify=False,
     )
 
-    fig, ax = MultiBreakResults(model._joint_results).plot_ic_path(show=False)
+    fig, ax = MultiBreakResults(model._last_result).plot_ic_path(show=False)
 
     assert fig is not None
     assert ax is not None
@@ -238,7 +238,7 @@ def test_joint_estimate_with_classification(monkeypatch):
             expected_breakpoints=[20, 50],
             expected_trim_ratio=0.1,
             expected_min_regime_length=None,
-            expected_factor_criterion=2,
+            expected_factor_criterion="IC3",
             T=80,
         ),
     )
@@ -278,7 +278,7 @@ def test_summary_after_joint_estimation(monkeypatch):
         make_fake_classify_breakpoint_result(
             expected_breakpoints=[20, 50],
             expected_trim_ratio=0.1,
-            expected_factor_criterion=5,
+            expected_factor_criterion="PC3",
             T=80,
         ),
     )
@@ -288,7 +288,7 @@ def test_summary_after_joint_estimation(monkeypatch):
         classify=True,
     )
 
-    text = str(MultiBreakResults(model._joint_results).summary())
+    text = str(MultiBreakResults(model._last_result).summary())
 
     assert isinstance(text, str)
     assert "MultiBreakQML Joint Estimation Results" in text
@@ -298,7 +298,7 @@ def test_summary_after_joint_estimation(monkeypatch):
     assert "epsilon=" not in text
     assert "Factor criterion:" in text
     assert "Break Classification" in text
-    ic_table = MultiBreakResults(model._joint_results).format_ic_path_table()
+    ic_table = MultiBreakResults(model._last_result).format_ic_path_table()
     assert "Estimated breakpoints" in ic_table
 
 
@@ -307,8 +307,8 @@ def test_joint_estimation_failure_preserves_previous_results(monkeypatch):
     model = MultiBreakQML(X, max_break=2, max_factors=3)
 
     # Simulate results from a previous successful estimation.
-    model.joint_estimated = True
-    model._joint_results = {
+    model._last_result = {
+        "test_type": "mqml_joint",
         "breakpoints": [20, 50],
         "n_breaks": 2,
         "ic_path": make_fake_ic_path(),
@@ -331,8 +331,8 @@ def test_joint_estimation_failure_preserves_previous_results(monkeypatch):
         )
 
     # A failed computation leaves the previous successful state intact.
-    assert model.joint_estimated is True
-    assert model._joint_results["breakpoints"] == [20, 50]
+    assert model._last_result["test_type"] == "mqml_joint"
+    assert model._last_result["breakpoints"] == [20, 50]
 
 
 def test_joint_estimation_builds_qml_cost_matrix_once(monkeypatch):
@@ -382,7 +382,7 @@ def test_spectral_radius_uses_maximum_eigenvalue_modulus():
 def test_ic_losses_match_joint_lr_objectives(monkeypatch):
     import fmbqml.multiple_break.joint_estimation as joint_module
     import fmbqml.multiple_break.joint_testing as testing_module
-    from fmbqml.utils.safe_logdet import safe_logdet
+    from fmbqml._utils.safe_logdet import safe_logdet
 
     rng = np.random.default_rng(987)
     factors = rng.normal(size=(60, 2))
@@ -429,7 +429,7 @@ def test_ic_losses_match_joint_lr_objectives(monkeypatch):
 
 def test_zero_break_loss_is_full_sample_objective(monkeypatch):
     import fmbqml.multiple_break.joint_estimation as joint_module
-    from fmbqml.utils.safe_logdet import safe_logdet
+    from fmbqml._utils.safe_logdet import safe_logdet
 
     factors = np.random.default_rng(3).normal(size=(30, 2)) * 3
     monkeypatch.setattr(joint_module, "_select_factor_number", lambda *a, **k: 2)
@@ -452,8 +452,7 @@ def test_classify_joint_breaks_rejects_empty_estimated_breakpoint_set():
         max_break=2,
         max_factors=2,
     )
-    model.joint_estimated = True
-    model._joint_results = {"breakpoints": []}
+    model._last_result = {"breakpoints": []}
 
     with pytest.raises(ValueError, match="No estimated breakpoints"):
         model.classify_joint_breaks()

@@ -7,14 +7,14 @@ The supremum over admissible partitions is solved by dynamic programming.
 
 import numpy as np
 
-import fmbqml.utils as U
+import fmbqml._utils as U
+from fmbqml._utils.breakpoint_utils import ceil_fraction
 from fmbqml.multiple_break.qml_optimization import find_min_qml
 from fmbqml.statistical_tools import (
     factor_long_run_covariance,
     joint_sup_lr_cv,
-    select_critical_value,
 )
-from fmbqml.utils.breakpoint_utils import ceil_fraction
+from fmbqml.statistical_tools.critical_values import select_critical_value
 
 
 def _normalize_factors(F_hat: np.ndarray) -> np.ndarray:

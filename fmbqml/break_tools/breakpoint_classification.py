@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from typing import Any
 
+from fmbqml._utils.formatting import _format_break_classification
 from fmbqml.break_tools.classification_summary import summarize_break_types
 from fmbqml.break_tools.classify_break_types import classify_break_types
 
@@ -54,7 +55,7 @@ def classify_breakpoint_result(
     segment_standardize : bool, default=True
         Whether to standardize each segment before classification.
     verbose : bool, default=False
-        Whether to print a short classification message.
+        If True, print the breakpoint classification table.
 
     Returns
     -------
@@ -189,12 +190,6 @@ def classify_breakpoint_result(
     classification["classification_segment_standardize"] = segment_standardize
 
     if verbose:
-        summary = updated_result["break_type_summary"]
-        print(
-            "Breakpoint type summary: "
-            f"Type 1 = {summary['type1_count']}, "
-            f"Type 2 = {summary['type2_count']}, "
-            f"Other = {summary['other_count']}"
-        )
+        print(_format_break_classification(updated_result, breakpoints))
 
     return updated_result, classification

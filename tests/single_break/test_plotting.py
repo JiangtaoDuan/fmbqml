@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-from fmbqml.utils.plotting import plot_lr_profile, plot_qml_profile
+from fmbqml._utils.plotting import plot_lr_profile, plot_qml_profile
 
 
 @pytest.mark.parametrize(

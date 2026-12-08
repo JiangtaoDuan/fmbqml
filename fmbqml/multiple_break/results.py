@@ -7,96 +7,63 @@ from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 
-import fmbqml.utils as U
-from fmbqml.utils.formatting import _format_observation_labels
-from fmbqml.utils.result_formatting import compact_header, compact_lr_lines
+import fmbqml._utils as U
+from fmbqml._base import _BaseBreakResults
+from fmbqml._utils.formatting import _format_observation_labels
+from fmbqml._utils.result_formatting import compact_header, compact_lr_lines
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
 
 
-class MultiBreakResults:
-    """Statistical result object with attribute-based access."""
+class MultiBreakResults(_BaseBreakResults):
+    """Result of a multiple-break analysis.
 
-    def __init__(self, results: dict[str, Any]) -> None:
-        if not isinstance(results, dict):
-            raise TypeError("results must be a dictionary of computed statistics.")
-        self._results: dict[str, Any] = deepcopy(results)
+    Result objects are snapshots: they are not changed by later calls on the
+    model. Quantities are available as attributes, the full content through
+    :meth:`to_dict`, the reported breakpoints as a data frame through
+    :meth:`to_frame`, and a formatted report through :meth:`summary`.
+    """
 
-    def _get(self, key: str, default: Any = None) -> Any:
-        """Return a stored result value."""
-        return self._results.get(key, default)
+    _PUBLIC_FIELDS = (
+        "test_type",
+        "test_statistic",
+        "critical_value",
+        "significance_level",
+        "reject_null",
+        "n_breaks",
+        "breakpoints",
+        "break_labels",
+        "candidate_breakpoints",
+        "candidate_break_labels",
+        "break_types",
+        "regime_boundaries",
+        "regime_factors",
+        "n_regimes",
+        "classification_criteria",
+        "ic_path",
+        "estimated_factors",
+        "factor_criterion",
+        "max_factors",
+        "max_break",
+        "min_break",
+        "min_segment_length",
+        "trim_ratio",
+        "T",
+        "N",
+        "monte_carlo_replications",
+        "random_state",
+        "grid_size",
+        "runtime_seconds",
+    )
 
-    @property
-    def test_type(self) -> str | None:
-        """Analysis type that produced this result."""
-        return self._get("test_type")
+    def _reported_breakpoints(self) -> list[int]:
+        return [int(k) for k in (self._get("breakpoints") or [])]
 
-    @property
-    def test_statistic(self) -> float | None:
-        """Observed likelihood-ratio test statistic, when available."""
-        return self._get("test_statistic")
+    def _reported_break_labels(self) -> list[Any]:
+        return list(self._get("break_labels") or [])
 
-    @property
-    def critical_value(self) -> float | None:
-        """Simulated critical value at the requested significance level."""
-        return self._get("critical_value")
-
-    @property
-    def reject_null(self) -> bool | None:
-        """Whether the null hypothesis is rejected; None when no test was performed."""
-        return self._get("reject_null")
-
-    @property
-    def estimated_factors(self) -> int | None:
-        """Number of pseudo-factors used in the analysis."""
-        return self._get("estimated_factors")
-
-    @property
-    def factor_criterion(self) -> Any:
-        """Criterion used to select the number of pseudo-factors."""
-        return self._get("factor_criterion")
-
-    @property
-    def max_factors(self) -> int | None:
-        """Maximum candidate number of pseudo-factors."""
-        return self._get("max_factors")
-
-    @property
-    def trim_ratio(self) -> float | None:
-        """Trimming proportion used to define the breakpoint search region."""
-        return self._get("trim_ratio")
-
-    @property
-    def significance_level(self) -> float | None:
-        """Significance level used for the hypothesis test, when available."""
-        return self._get("significance_level", self._get("alpha"))
-
-    @property
-    def runtime_seconds(self) -> float | None:
-        """Wall-clock runtime of the analysis, in seconds."""
-        return self._get("runtime_seconds")
-
-    @property
-    def T(self) -> int | None:
-        """Number of time observations in the input panel."""
-        return self._get("T")
-
-    @property
-    def N(self) -> int | None:
-        """Number of cross-sectional series in the input panel."""
-        return self._get("N")
-
-    @property
-    def break_types(self) -> Any:
-        """Classification labels for the reported breakpoints, when available."""
-        return deepcopy(self._get("break_types"))
-
-    @property
-    def classification_criteria(self) -> Any:
-        """Factor-count comparisons used to classify the breakpoints."""
-        return deepcopy(self._get("classification_criteria"))
 
     @property
     def candidate_breakpoints(self) -> list[int] | None:
@@ -255,7 +222,7 @@ class MultiBreakResults:
         """Format breakpoint locations for the compact string representation."""
         values = cls._compact_breakpoint_values(values)
         if not values:
-            return "None"
+            return "none"
         return ", ".join(str(value) for value in values)
 
     def _compact_text(self) -> str:
@@ -278,9 +245,7 @@ class MultiBreakResults:
         )
 
         if is_lr:
-            # Compact output reports accepted breakpoints only. Candidate
-            # locations under H1 remain available in summary(); when H0 is
-            # not rejected, the accepted-breakpoint list is empty.
+            # Show candidates when no breakpoint can be reported as accepted.
             if len(lines) > 2:
                 lines.append("")
 
@@ -308,9 +273,26 @@ class MultiBreakResults:
                 breakpoint_label = "Accepted breakpoints"
 
             lines.append("")
-            lines.append(
-                f"{breakpoint_label}: {self._format_compact_breakpoints(breakpoints)}"
-            )
+            if breakpoints:
+                lines.append(
+                    f"{breakpoint_label}: "
+                    f"{self._format_compact_breakpoints(breakpoints)}"
+                )
+            else:
+                status = (
+                    "none (H0 not rejected)"
+                    if reject is not None and not bool(reject)
+                    else "none"
+                )
+                lines.append(f"{breakpoint_label}: {status}")
+                candidates = self._compact_breakpoint_values(
+                    self._get("candidate_breakpoints")
+                )
+                if candidates:
+                    lines.append(
+                        "Candidate breakpoints under H1: "
+                        f"{self._format_compact_breakpoints(candidates)}"
+                    )
         else:
             if len(lines) > 2:
                 lines.append("")
@@ -319,19 +301,14 @@ class MultiBreakResults:
             if n_breaks is None:
                 n_breaks = len(breakpoints)
             lines.append(f"Number of breaks: {n_breaks}")
-            formatted_breakpoints = (
-                f"[{self._format_compact_breakpoints(breakpoints)}]"
-                if breakpoints
-                else "None"
-            )
-            lines.append(f"Estimated breakpoints: {formatted_breakpoints}")
+            formatted = self._format_compact_breakpoints(breakpoints)
+            lines.append(f"Estimated breakpoints: {formatted}")
 
         if breakpoints and self._get("_display_break_labels", True):
             labels = _format_observation_labels(self._get("break_labels"))
             if any(label is not None for label in labels):
-                lines.append(
-                    "Breakpoint labels: " + ", ".join(str(label) for label in labels)
-                )
+                shown = ["N/A" if label is None else str(label) for label in labels]
+                lines.append("Breakpoint labels: " + ", ".join(shown))
 
         # Only show types for accepted LR-test breaks, or QML estimates.
         reported_breakpoints = (
@@ -363,29 +340,6 @@ class MultiBreakResults:
             )
 
         return "\n".join(lines)
-
-    def __str__(self) -> str:
-        """Display a concise overview; call ``summary()`` for full details."""
-        return self._compact_text()
-
-    def __repr__(self) -> str:
-        """Use the concise overview in interactive Python sessions as well."""
-        return self._compact_text()
-
-    @property
-    def random_state(self) -> Any:
-        """Stored simulation setting, if available."""
-        return deepcopy(self._get("random_state"))
-
-    @property
-    def monte_carlo_replications(self) -> Any:
-        """Stored simulation setting, if available."""
-        return deepcopy(self._get("monte_carlo_replications"))
-
-    @property
-    def grid_size(self) -> Any:
-        """Stored simulation setting, if available."""
-        return deepcopy(self._get("grid_size"))
 
     def summary(self, include_labels: bool = True) -> U.Summary:
         """Return a structured result summary without recomputing estimates.

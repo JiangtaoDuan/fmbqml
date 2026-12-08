@@ -4,8 +4,8 @@ from numbers import Integral
 
 import numpy as np
 
-from fmbqml.utils.partition import optimize_additive_partition
-from fmbqml.utils.safe_logdet import safe_logdet
+from fmbqml._utils.partition import optimize_additive_partition
+from fmbqml._utils.safe_logdet import safe_logdet
 
 
 def build_qml_cost_matrix(

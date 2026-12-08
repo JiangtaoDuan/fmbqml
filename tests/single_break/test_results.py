@@ -44,19 +44,17 @@ def test_single_break_result_getter_returns_nested_copies():
         np.arange(80, dtype=float).reshape(20, 4),
         max_factors=2,
     )
-    model.is_tested = True
-    model._last_result_type = "test"
-    model._test_results = {
+    model._last_result = {
         "candidate_breaks": np.array([5, 6]),
         "classification_criteria": [{"condition": "original"}],
     }
 
-    returned = SingleBreakResults(model._get_active_results())
+    returned = SingleBreakResults(model._last_result)
     returned.candidate_breaks[0] = 999
     returned.classification_criteria[0]["condition"] = "changed"
 
-    assert model._test_results["candidate_breaks"][0] == 5
-    assert model._test_results["classification_criteria"][0]["condition"] == "original"
+    assert model._last_result["candidate_breaks"][0] == 5
+    assert model._last_result["classification_criteria"][0]["condition"] == "original"
 
 
 def test_single_break_result_print_is_compact_and_summary_is_detailed():
@@ -142,10 +140,11 @@ def test_single_break_result_print_distinguishes_unaccepted_candidate():
 
     printed = str(result)
     detailed = str(result.summary())
-    assert "Accepted breakpoint: None" in printed
+    assert "Accepted breakpoint: none (H0 not rejected)" in printed
+    assert "Candidate breakpoint under H1: 42" in printed
     assert "Breakpoint type:" not in printed
     assert "Candidate breakpoint under H1: 42" in detailed
-    assert "Accepted breakpoint:" in detailed and "None" in detailed
+    assert "none (H0 not rejected)" in detailed
     assert "Breakpoint type:" not in printed
 
 
@@ -182,7 +181,7 @@ def test_summary_after_lr_test(monkeypatch):
     monkeypatch.setattr(qml_module, "critical_value_lr_hac_m", fake_cv)
 
     model.lr_test(alpha=0.05, classify=False)
-    text = str(SingleBreakResults(model._get_active_results()).summary())
+    text = str(SingleBreakResults(model._last_result).summary())
 
     assert isinstance(text, str)
     assert "SingleBreakQML LR Test Results" in text
@@ -194,11 +193,9 @@ def test_summary_after_lr_test(monkeypatch):
 
 def test_break_type_property_is_none_without_classification():
     model = SingleBreakQML(generate_panel_data(T=40, N=8), max_factors=3)
-    model.is_tested = True
-    model._last_result_type = "test"
-    model._test_results = {
+    model._last_result = {
         "test_type": "lr_test",
         "reject_null": True,
         "breakpoint": 15,
     }
-    assert SingleBreakResults(model._get_active_results()).break_type is None
+    assert SingleBreakResults(model._last_result).break_type is None

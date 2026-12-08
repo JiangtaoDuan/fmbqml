@@ -21,9 +21,7 @@ def test_joint_test_trim_handles_near_integer_products(monkeypatch):
     monkeypatch.setattr(joint_module, "find_min_qml", fake_find)
     monkeypatch.setattr(joint_module, "factor_long_run_covariance", lambda _: np.eye(1))
     monkeypatch.setattr(
-        joint_module,
-        "joint_sup_lr_cv",
-        lambda *args, **kwargs: (np.ones(3), np.ones(1)),
+        joint_module, "joint_sup_lr_cv", lambda *args, **kwargs: (np.ones(3), np.ones(1))
     )
     factors = np.random.default_rng(7).normal(size=(100, 1))
     result = joint_module._run_joint_sup_lr(
@@ -114,7 +112,7 @@ def test_multibreak_public_joint_test_api(monkeypatch):
     assert result["reject_null"] is True
     assert result["breakpoints"] == [13, 27]
     assert result["estimated_factors"] == 2
-    stored_result = model._joint_test_results
+    stored_result = model._last_result
     assert stored_result["test_statistic"] == 20.0
 
 
@@ -185,15 +183,14 @@ def test_joint_lr_result_nonrejection():
 @pytest.mark.parametrize("reject", [True, False])
 def test_public_joint_lr_accessors_preserve_candidate_breaks(reject):
     model = MultiBreakQML(generate_panel_data(T=80, N=8), max_break=2, max_factors=3)
-    model.joint_tested = True
-    model._joint_test_results = {
+    model._last_result = {
         "breakpoints": [20, 50],
         "reject_null": reject,
         "break_types": ["Type 1 (Singular)", "Type 2 (Rotational)"],
     }
-    assert MultiBreakResults(model._joint_test_results).reject_null is reject
-    assert MultiBreakResults(model._joint_test_results).breakpoints == [20, 50]
-    assert MultiBreakResults(model._joint_test_results).break_types == [
+    assert MultiBreakResults(model._last_result).reject_null is reject
+    assert MultiBreakResults(model._last_result).breakpoints == [20, 50]
+    assert MultiBreakResults(model._last_result).break_types == [
         "Type 1 (Singular)",
         "Type 2 (Rotational)",
     ]
@@ -204,8 +201,8 @@ def test_joint_lr_failure_preserves_previous_results(monkeypatch):
     model = MultiBreakQML(X, max_break=2, max_factors=3)
 
     # Simulate results from a previous successful LR test.
-    model.joint_tested = True
-    model._joint_test_results = {
+    model._last_result = {
+        "test_type": "joint_sup_lr",
         "breakpoints": [20, 50],
         "reject_null": True,
     }
@@ -237,8 +234,8 @@ def test_joint_lr_failure_preserves_previous_results(monkeypatch):
         )
 
     # A failed computation leaves the previous successful state intact.
-    assert model.joint_tested is True
-    assert model._joint_test_results["breakpoints"] == [20, 50]
+    assert model._last_result["test_type"] == "joint_sup_lr"
+    assert model._last_result["breakpoints"] == [20, 50]
 
 
 def test_factor_normalization_is_scale_invariant():

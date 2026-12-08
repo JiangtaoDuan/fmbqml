@@ -68,13 +68,26 @@ def validate_nonnegative_integer(value, name: str) -> int:
 
 
 def validate_random_state(random_state):
-    """Validate a public random seed and normalize NumPy integer scalars.
+    """Validate a public random-state argument and return an integer seed.
 
-    The public API accepts a non-negative integer or ``None``. Boolean values
-    are rejected explicitly because ``bool`` is a subclass of ``int``.
+    Accepted values are ``None``, a non-negative integer (including NumPy
+    integer scalars), a :class:`numpy.random.Generator`, a
+    :class:`numpy.random.SeedSequence`, or a legacy
+    :class:`numpy.random.RandomState`. Generator-type inputs are converted to
+    an integer seed by drawing a single value from them, so the seed that was
+    actually used can be stored in the result object and reused to reproduce
+    the computation. Boolean values are rejected explicitly because ``bool``
+    is a subclass of ``int``.
     """
     if random_state is None:
         return None
+
+    if isinstance(random_state, np.random.Generator):
+        return int(random_state.integers(0, 2**32))
+    if isinstance(random_state, np.random.RandomState):
+        return int(random_state.randint(0, 2**32, dtype=np.int64))
+    if isinstance(random_state, np.random.SeedSequence):
+        return int(random_state.generate_state(1, dtype=np.uint32)[0])
 
     if (
         isinstance(random_state, bool)
@@ -82,8 +95,9 @@ def validate_random_state(random_state):
         or random_state < 0
     ):
         raise ValueError(
-            "random_state must be a non-negative integer or None. "
-            f"Got random_state={random_state}."
+            "random_state must be None, a non-negative integer, or a NumPy "
+            "Generator, SeedSequence or RandomState. "
+            f"Got random_state={random_state!r}."
         )
 
     return int(random_state)

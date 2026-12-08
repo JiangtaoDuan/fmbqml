@@ -10,8 +10,8 @@ from fmbqml.multiple_break.qml_optimization import (
     build_qml_cost_matrix,
     find_min_qml,
 )
-from fmbqml.utils.criteria import normalize_factor_criterion
-from fmbqml.utils.safe_logdet import safe_logdet
+from fmbqml._utils.criteria import normalize_factor_criterion
+from fmbqml._utils.safe_logdet import safe_logdet
 
 
 def _standardize_columns(X):

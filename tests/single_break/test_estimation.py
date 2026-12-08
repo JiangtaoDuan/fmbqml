@@ -6,7 +6,7 @@ import pandas as pd
 import fmbqml.single_break.model as qml_module
 from fmbqml import SingleBreakQML, SingleBreakResults
 from fmbqml.single_break.qml_profile import compute_single_break_qml_profile
-from fmbqml.utils.breakpoint_utils import calculate_break_range
+from fmbqml._utils.breakpoint_utils import calculate_break_range
 
 from ._helpers import generate_panel_data, make_fake_factor_estimator
 
@@ -24,7 +24,7 @@ def test_calculate_factors_positive_factor_runs(monkeypatch):
         VNT = np.array([[1.0]])
         return F_hat, L_hat, VNT
 
-    monkeypatch.setattr(qml_module, "bai_ng_factor_count", fake_bai_ng_factor_count)
+    monkeypatch.setattr("fmbqml._base.bai_ng_factor_count", fake_bai_ng_factor_count)
     monkeypatch.setattr(
         qml_module, "estimate_panel_factor_norm", fake_estimate_panel_factor_norm
     )
@@ -40,7 +40,7 @@ def test_calculate_factors_positive_factor_runs(monkeypatch):
 def test_get_factor_estimates_recalculate_false_uses_cache():
     X = generate_panel_data()
     model = SingleBreakQML(X, factor_criterion=1)
-    model._nbhat_r = 3
+    model._n_factors = 3
     model._F_hat = np.ones((model.T, 3))
     model._L_hat = np.ones((model.N, 3))
     model._VNT = np.array([[1.0]])
@@ -93,10 +93,10 @@ def test_estimate_breakpoint_runs_and_returns_result(monkeypatch):
     assert "search_range" in result
     assert "candidate_breaks" in result
     assert "qml_profile" in result
-    assert result["factor_criterion"] == 1
+    assert result["factor_criterion"] == "IC2"
     assert isinstance(result["breakpoint"], (int, np.integer))
-    assert model.is_tested is False
-    assert model._estimation_results["breakpoint"] == result["breakpoint"]
+    assert model._last_result["test_type"] == "estimate_breakpoint"
+    assert model._last_result["breakpoint"] == result["breakpoint"]
 
 
 def test_estimate_breakpoint_summary_is_explicit(monkeypatch, capsys):
@@ -122,11 +122,11 @@ def test_qml_profile_property_after_estimate_breakpoint(monkeypatch):
     )
 
     model.estimate_breakpoint(classify=False)
-    qml_profile = SingleBreakResults(model._get_active_results()).qml_profile
+    qml_profile = SingleBreakResults(model._last_result).qml_profile
 
     assert isinstance(qml_profile, pd.DataFrame)
     assert list(qml_profile.columns) == ["candidate_break", "qml_objective"]
-    assert len(qml_profile) == len(model._get_active_results()["candidate_breaks"])
+    assert len(qml_profile) == len(model._last_result["candidate_breaks"])
 
 
 def test_factor_estimates_are_reused_across_single_break_workflows(monkeypatch):
@@ -146,7 +146,7 @@ def test_factor_estimates_are_reused_across_single_break_workflows(monkeypatch):
         calls["estimate"] += 1
         return F_hat.copy(), L_hat.copy(), VNT.copy()
 
-    monkeypatch.setattr(qml_module, "bai_ng_factor_count", fake_factor_count)
+    monkeypatch.setattr("fmbqml._base.bai_ng_factor_count", fake_factor_count)
     monkeypatch.setattr(
         qml_module, "estimate_panel_factor_norm", fake_factor_estimation
     )
@@ -168,13 +168,13 @@ def test_factor_estimates_are_reused_across_single_break_workflows(monkeypatch):
 
 def test_factor_matrix_properties_return_independent_copies():
     model = SingleBreakQML(generate_panel_data(), max_factors=5)
-    model._nbhat_r = 2
+    model._n_factors = 2
     model._F_hat = np.arange(model.T * 2, dtype=float).reshape(model.T, 2)
     model._L_hat = np.arange(model.N * 2, dtype=float).reshape(model.N, 2)
     model._VNT = np.eye(2)
 
-    factors = model.factors_
-    loadings = model.factor_loadings_
+    factors = model.factors
+    loadings = model.factor_loadings
 
     assert factors.shape == (model.T, 2)
     assert loadings.shape == (model.N, 2)

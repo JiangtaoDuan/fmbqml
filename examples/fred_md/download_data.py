@@ -29,7 +29,7 @@ URL = (
 
 # Keep these settings consistent with the FRED-MD empirical application.
 MAX_FACTORS = 8
-CRITERION = 2  # Bai-Ng IC2
+CRITERION = 2          # Bai-Ng IC2
 DEMEAN_METHOD = 2
 DROP_INITIAL = 2
 STANDARDIZE = True
@@ -68,7 +68,9 @@ def download_and_preprocess() -> pd.DataFrame:
         ) from exc
 
     if raw.empty or raw.shape[1] < 2:
-        raise ValueError(f"The downloaded file has an unexpected shape: {raw.shape}")
+        raise ValueError(
+            f"The downloaded file has an unexpected shape: {raw.shape}"
+        )
 
     date_column = raw.columns[0]
     if str(date_column).strip().lower() not in {"sasdate", "date"}:
@@ -79,11 +81,15 @@ def download_and_preprocess() -> pd.DataFrame:
 
     # The first data row contains transformation codes, not observations.
     transform_codes = (
-        pd.to_numeric(raw.iloc[0, 1:], errors="raise").astype(int).to_numpy()
+        pd.to_numeric(raw.iloc[0, 1:], errors="raise")
+        .astype(int)
+        .to_numpy()
     )
 
     if not np.isin(transform_codes, np.arange(1, 8)).all():
-        raise ValueError("The transformation-code row contains values outside 1--7.")
+        raise ValueError(
+            "The transformation-code row contains values outside 1--7."
+        )
 
     # Remaining rows are the original monthly observations.
     observations = raw.iloc[1:].copy()
@@ -107,7 +113,9 @@ def download_and_preprocess() -> pd.DataFrame:
 
     if date_values.isna().any():
         bad_count = int(date_values.isna().sum())
-        raise ValueError(f"Could not parse {bad_count} date value(s) in the raw CSV.")
+        raise ValueError(
+            f"Could not parse {bad_count} date value(s) in the raw CSV."
+        )
 
     # Apply the existing project preprocessing implementation.
     print("[3/3] Applying prepare_fred_md()")
@@ -147,7 +155,10 @@ def download_and_preprocess() -> pd.DataFrame:
     print(f"  Raw observations: {raw_data.shape[0]:,}")
     print(f"  Number of series: {raw_data.shape[1]:,}")
     print(f"  Preprocessed panel: {processed.shape[0]:,} x {processed.shape[1]:,}")
-    print(f"  Sample: {processed.index.min():%Y-%m} to {processed.index.max():%Y-%m}")
+    print(
+        f"  Sample: {processed.index.min():%Y-%m} "
+        f"to {processed.index.max():%Y-%m}"
+    )
     print(f"  Outliers replaced: {outlier_total:,}")
     print(f"  IC2-selected factors in EM: {em_info['selected_factors']}")
     print(f"  EM iterations: {em_info['iterations']}")

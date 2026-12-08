@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from fmbqml.utils.safe_logdet import safe_logdet
+from fmbqml._utils.safe_logdet import safe_logdet
 
 
 def _segment_logdet(second_moment: np.ndarray) -> float:

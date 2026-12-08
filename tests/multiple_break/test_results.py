@@ -1,6 +1,5 @@
 """Tests for multiple-break result objects and reporting."""
 
-import ast
 import re
 
 import numpy as np
@@ -21,8 +20,8 @@ def test_missing_breakpoint_labels_keep_their_positions_in_display():
             "break_labels": ["A", " ", pd.NA, "C"],
         }
     )
-    assert "Breakpoint labels: A, None, None, C" in str(result)
-    assert "['A', None, None, 'C']" in str(result.summary())
+    assert "Breakpoint labels: A, N/A, N/A, C" in str(result)
+    assert "A, N/A, N/A, C" in str(result.summary())
     assert result.break_labels == ["A", " ", pd.NA, "C"]
 
 
@@ -54,18 +53,19 @@ def test_summary_wraps_long_breakpoint_fields():
         ("Breakpoint labels:", labels),
     ):
         start = next(i for i, line in enumerate(lines) if field in line)
-        value_column = lines[start].index("[")
+        value_column = lines[start].index(":") + 1
+        while lines[start][value_column] == " ":
+            value_column += 1
         field_lines = [lines[start]]
-        while not field_lines[-1].endswith("]"):
+        while (
+            start + len(field_lines) < len(lines)
+            and lines[start + len(field_lines)].startswith(" " * value_column)
+        ):
             field_lines.append(lines[start + len(field_lines)])
         assert len(field_lines) > 1
         assert all(len(line) <= 80 for line in field_lines)
-        assert all(line.startswith(" " * value_column) for line in field_lines[1:])
         value_text = " ".join(line[value_column:] for line in field_lines)
-        if field == "Breakpoint labels:":
-            assert value_text == "[" + ", ".join(expected) + "]"
-        else:
-            assert ast.literal_eval(value_text) == expected
+        assert value_text == ", ".join(str(value) for value in expected)
 
     assert result.breakpoints == breakpoints
     assert result.break_labels == labels
@@ -77,24 +77,23 @@ def test_multiple_break_result_getters_return_nested_copies():
         max_break=2,
         max_factors=2,
     )
-    model.joint_estimated = True
-    model.joint_tested = True
-    model._joint_results = {
+    estimated_dict = {
         "breakpoints": [5, 10],
         "ic_path": [{"estimated_breakpoints": [5]}],
     }
-    model._joint_test_results = {"joint_lr_profile": np.array([1.0, 2.0])}
+    tested_dict = {"joint_lr_profile": np.array([1.0, 2.0])}
 
-    estimated = MultiBreakResults(model._joint_results)
-    tested = MultiBreakResults(model._joint_test_results)
+    estimated = MultiBreakResults(estimated_dict)
+    tested = MultiBreakResults(tested_dict)
     estimated.breakpoints[0] = 999
     estimated.ic_path.at[0, "estimated_breakpoints"][0] = 999
     tested._results["joint_lr_profile"][0] = 999.0
 
-    assert model._joint_results["breakpoints"] == [5, 10]
-    assert model._joint_results["ic_path"][0]["estimated_breakpoints"] == [5]
+    assert estimated_dict["breakpoints"] == [5, 10]
+    assert estimated.breakpoints == [5, 10]
+    assert estimated_dict["ic_path"][0]["estimated_breakpoints"] == [5]
     np.testing.assert_array_equal(
-        model._joint_test_results["joint_lr_profile"],
+        tested_dict["joint_lr_profile"],
         np.array([1.0, 2.0]),
     )
 
@@ -147,8 +146,8 @@ def test_multiple_break_result_print_is_compact_and_summary_is_detailed():
     positions = [detailed.index(heading) for heading in headings]
     assert positions == sorted(positions)
     assert "Prespecified number of breaks" not in detailed
-    assert "Candidate breakpoints under H1: [150, 300, 450]" in detailed
-    assert "Accepted breakpoints:" in detailed and "[150, 300, 450]" in detailed
+    assert "Candidate breakpoints under H1: 150, 300, 450" in detailed
+    assert "Accepted breakpoints:           150, 300, 450" in detailed
     assert "Estimated breakpoints:" not in detailed
     assert str(result) == repr(result)
 
@@ -172,9 +171,9 @@ def test_multiple_break_result_summary_distinguishes_unaccepted_candidates():
     detailed = str(result.summary())
     printed = str(result)
 
-    assert "Candidate breakpoints under H1: [30, 70]" in detailed
-    assert "Accepted breakpoints:" in detailed and "None" in detailed
-    assert "Accepted breakpoints: None" in printed
+    assert "Candidate breakpoints under H1: 30, 70" in detailed
+    assert "none (H0 not rejected)" in detailed
+    assert "Accepted breakpoints: none (H0 not rejected)" in printed
     assert "Breakpoint types:" not in printed
     assert result.candidate_breakpoints == [30, 70]
 
@@ -200,7 +199,7 @@ def test_multiple_break_estimation_print_is_compact():
 
     assert "MultiBreakQML Joint Estimation" in printed
     assert "Number of breaks: 2" in printed
-    assert "Estimated breakpoints: [20, 50]" in printed
+    assert "Estimated breakpoints: 20, 50" in printed
     assert "Breakpoint types: Type 1 (Singular), Type 2 (Rotational)" in printed
     assert "\n\nNumber of breaks: 2" in printed
     assert "Break Classification" not in printed
@@ -210,9 +209,9 @@ def test_multiple_break_estimation_print_is_compact():
 @pytest.mark.parametrize(
     "breakpoints, expected",
     [
-        ([], "None"),
-        ([60], "[60]"),
-        ([20, 50], "[20, 50]"),
+        ([], "none"),
+        ([60], "60"),
+        ([20, 50], "20, 50"),
     ],
 )
 def test_estimation_breakpoint_display_matches_summary(breakpoints, expected):
@@ -239,10 +238,9 @@ def test_ic_path_property_returns_dataframe_and_independent_copy():
     X = generate_panel_data(T=80, N=12)
     model = MultiBreakQML(X, max_break=2, max_factors=3)
 
-    model.joint_estimated = True
-    model._joint_results = {"ic_path": make_fake_ic_path()}
+    model._last_result = {"ic_path": make_fake_ic_path()}
 
-    ic_path = MultiBreakResults(model._joint_results).ic_path
+    ic_path = MultiBreakResults(model._last_result).ic_path
 
     assert isinstance(ic_path, pd.DataFrame)
     assert len(ic_path) == 3
@@ -256,11 +254,11 @@ def test_ic_path_property_returns_dataframe_and_independent_copy():
     ic_path.at[2, "estimated_breakpoints"] = [999]
 
     # The original cached results must remain unchanged.
-    assert model._joint_results["ic_path"][0]["IC"] == 10.0
-    assert model._joint_results["ic_path"][2]["estimated_breakpoints"] == [20, 50]
+    assert model._last_result["ic_path"][0]["IC"] == 10.0
+    assert model._last_result["ic_path"][2]["estimated_breakpoints"] == [20, 50]
 
     # A subsequent call should return the original values.
-    new_ic_path = MultiBreakResults(model._joint_results).ic_path
+    new_ic_path = MultiBreakResults(model._last_result).ic_path
     assert new_ic_path.loc[0, "IC"] == 10.0
     assert new_ic_path.loc[2, "estimated_breakpoints"] == [20, 50]
 
