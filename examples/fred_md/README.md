@@ -12,7 +12,7 @@ From the project root, after installing `fmbqml`, run:
 python examples/fred_md/run_fred_md_example.py
 ```
 
-The script automatically downloads and preprocesses the data and performs multiple-break analysis. Internet access is required. Both the downloaded data and the preprocessed panel are kept in memory, with no intermediate CSV files saved.
+The script automatically downloads and preprocesses the data and performs multiple-break analysis. Internet access is required. The downloaded data and preprocessed panel are kept in memory. The information-criterion paths and result tables are printed to the console; no CSV files are saved.
 
 ## Data Preprocessing
 

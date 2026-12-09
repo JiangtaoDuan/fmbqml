@@ -7,24 +7,21 @@ The script reproduces the manuscript-facing FRED-MD outputs:
 - Table 10: Sensitivity analysis with respect to ``max_break``.
 - Table 12: Breakpoint classification under the extended candidate range.
 
-The information-criterion paths are displayed in the console but are not
-exported as separate supporting files.
+The information-criterion paths and result tables are displayed in the
+console. The script does not save them as CSV files.
 
 Run from the repository root:
 
     python examples/fred_md/run_fred_md_example.py
 
-The tables are saved under ``examples/replication/output/tables/`` by
-default. Set the ``FMBQML_REPLICATION_OUTPUT_DIR`` environment variable to
-choose a different output root.
 """
 
-import os
 import sys
 from pathlib import Path
 
 import pandas as pd
 
+from examples.fred_md.download_data import download_and_preprocess
 from fmbqml import MultiBreakQML
 
 
@@ -62,7 +59,6 @@ def main():
     # ------------------------------------------------------------------
     # The empirical script is self-contained: running it automatically
     # executes the fixed-vintage download and the prepare_data.py pipeline.
-    from fred_md.download_data import download_and_preprocess
 
     print("Section 5.5: FRED-MD empirical application")
     print("Vintage: 2025-12")
@@ -122,16 +118,6 @@ def main():
     ic_path_table = result.format_ic_path_table()
     print(ic_path_table)
 
-    default_output_root = project_root / "replication" / "output"
-    output_root = Path(
-        os.environ.get(
-            "FMBQML_REPLICATION_OUTPUT_DIR",
-            default_output_root,
-        )
-    ).resolve()
-    output_dir = output_root / "tables"
-    output_dir.mkdir(parents=True, exist_ok=True)
-
     # ------------------------------------------------------------------
     # 4. Sensitivity to the maximum candidate number of breaks.
     # ------------------------------------------------------------------
@@ -180,10 +166,6 @@ def main():
 
     print("\nTable 10. Sensitivity of FRED-MD break estimates to max_break")
     print(table10.to_string(index=False))
-    table10.to_csv(output_dir / "table10_fred_md_sensitivity.csv", index=False)
-
-    print(f"\nSection 5.5 outputs saved to: {output_dir}")
-
     # ------------------------------------------------------------------
     # 5. Appendix C: Extended FRED-MD information-criterion path.
     # ------------------------------------------------------------------
@@ -221,7 +203,7 @@ def main():
     print("  Break dates:", appendix_labels if appendix_labels else "None")
 
     # Table 12: breakpoint classification under the extended m=0,...,7 search.
-    # The full IC path is also saved as a supplementary Appendix C output.
+    # The full IC path is displayed above.
     table12_rows = []
     criteria = fred_results.classification_criteria or []
     for index, breakpoint in enumerate(appendix_breakpoints):
@@ -257,13 +239,6 @@ def main():
         print("No breakpoints were selected; Table 12 contains no breakpoint rows.")
     else:
         print(table12.to_string(index=False))
-    table12.to_csv(
-        output_dir / "table12_fred_md_classification.csv",
-        index=False,
-    )
-
-    print(f"\nTable 10 and Table 12 saved to: {output_dir}")
-
     return result, table10, fred_results, table12
 
 

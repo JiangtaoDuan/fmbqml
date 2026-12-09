@@ -55,7 +55,6 @@ lr_result = model.lr_test(
 )
 print(lr_result.summary())
 
-
 # 4.1. Extract the LR-test results
 
 print("\nLR-test results:")

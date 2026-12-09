@@ -164,6 +164,7 @@ def test_single_result_to_frame_and_regimes(panel):
         "break_type",
         "factors_before",
         "factors_after",
+        "factors_combined",
     ]
     assert len(frame) == 1
     row = frame.iloc[0]
@@ -173,6 +174,18 @@ def test_single_result_to_frame_and_regimes(panel):
     assert result.regime_boundaries == [0, result.breakpoint, panel.shape[0]]
     assert result.n_regimes == 2
     assert [row["factors_before"], row["factors_after"]] == result.regime_factors
+    assert (
+        row["factors_combined"]
+        == (result.classification_criteria[0]["factors_combined"])
+    )
+
+
+def test_result_frame_preserves_type_after_copy_and_slice(panel):
+    result = SingleBreakQML(panel).estimate_breakpoint()
+    frame = result.to_frame()
+
+    assert isinstance(frame.copy(), type(frame))
+    assert isinstance(frame.iloc[:1], type(frame))
 
 
 def test_multi_result_to_frame(panel):
@@ -181,6 +194,10 @@ def test_multi_result_to_frame(panel):
     assert frame["breakpoint"].tolist() == result.breakpoints
     assert frame["break_type"].tolist() == result.break_types
     assert len(result.regime_factors) == len(result.breakpoints) + 1
+    assert result.classification_criteria
+    assert frame["factors_combined"].tolist() == [
+        item["factors_combined"] for item in result.classification_criteria
+    ]
 
 
 def test_to_frame_is_empty_without_reported_break(panel):

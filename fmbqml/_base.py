@@ -655,12 +655,13 @@ class _BaseBreakResults:
 
         Each row is one reported breakpoint, with its position, its original
         observation label (``None`` for array input), its classified type and
-        the numbers of factors in the regimes before and after it, when the
-        break has been classified. The frame is empty if no breakpoint is
-        reported, for example after a non-rejected test. The terminal display
-        hides the index, left-aligns columns, shortens the factor-count headers,
-        and omits labels when none are meaningful. The original columns and
-        index remain accessible.
+        the numbers of factors in the regimes before and after it and in the
+        combined adjacent regimes, when the break has been classified. The
+        frame is empty if no breakpoint is reported, for example after a
+        non-rejected test. Terminal and notebook displays hide the index and
+        omit labels when none are meaningful. All columns and the index remain
+        accessible in the data frame. Copies and row slices retain this display
+        behavior.
         """
         breaks = self._reported_breakpoints()
         labels = self._reported_break_labels()
@@ -671,6 +672,11 @@ class _BaseBreakResults:
         classified = (
             len(types) == len(breaks) and len(regime_factors) == len(breaks) + 1
         )
+        combined_by_breakpoint = {
+            int(record["breakpoint"]): record["factors_combined"]
+            for record in (self.classification_criteria or [])
+            if record.get("breakpoint") is not None
+        }
 
         rows = []
         for j, (k, label) in enumerate(zip(breaks, labels)):
@@ -682,6 +688,9 @@ class _BaseBreakResults:
                     "break_type": types[j] if classified else None,
                     "factors_before": regime_factors[j] if classified else None,
                     "factors_after": regime_factors[j + 1] if classified else None,
+                    "factors_combined": combined_by_breakpoint.get(int(k))
+                    if classified
+                    else None,
                 }
             )
         columns = [
@@ -691,6 +700,7 @@ class _BaseBreakResults:
             "break_type",
             "factors_before",
             "factors_after",
+            "factors_combined",
         ]
         frame = _ResultFrame(rows, columns=columns)
         frame._show_labels = self._get("_display_break_labels", True) and any(

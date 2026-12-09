@@ -153,10 +153,11 @@ fields). The documented fields have the same values in both modes. Its compact
 display marks the start of internal diagnostics, and the original classification
 records are available under ``classification_records``. These internal details
 are intended for debugging and reproducibility checks.
-In the terminal, ``to_frame()`` shortens ``factors_before`` and
-``factors_after`` to ``before`` and ``after``, and hides the label column
-when no meaningful labels are available. The data frame retains its original
-column names and label values.
+In terminal and notebook displays, ``to_frame()`` hides the index and, when no
+meaningful labels are available, the label column. The data frame retains its
+index and label values. For classified breaks, ``factors_before`` and
+``factors_after`` give the estimated factor counts in the adjacent regimes;
+``factors_combined`` gives the count for those regimes considered together.
 The default dictionary omits missing fields and labels hidden in result displays. Use
 ``summary()`` for a detailed
 report. ``plot_lr_profile()`` and
@@ -197,10 +198,11 @@ fields). The documented fields have the same values in both modes. Its compact
 display marks the start of internal diagnostics, and the original classification
 records are available under ``classification_records``. These internal details
 are intended for debugging and reproducibility checks.
-In the terminal, ``to_frame()`` shortens ``factors_before`` and
-``factors_after`` to ``before`` and ``after``, and hides the label column
-when no meaningful labels are available. The data frame retains its original
-column names and label values.
+In terminal and notebook displays, ``to_frame()`` hides the index and, when no
+meaningful labels are available, the label column. The data frame retains its
+index and label values. For classified breaks, ``factors_before`` and
+``factors_after`` give the estimated factor counts in the adjacent regimes;
+``factors_combined`` gives the count for those regimes considered together.
 The default dictionary omits missing fields and labels hidden in result displays. Use
 ``summary()`` for a detailed
 report. ``format_ic_path_table()`` provides

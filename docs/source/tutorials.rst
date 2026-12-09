@@ -622,10 +622,9 @@ After installing ``fmbqml``, run the following command from the project root:
 
 The script estimates a baseline multiple-break model, runs sensitivity
 analyses for maximum break counts 4 through 7, and prints the information
-criterion paths. It saves the sensitivity and breakpoint-classification
-tables as CSV files under ``examples/replication/output/tables/`` by default.
-Set the ``FMBQML_REPLICATION_OUTPUT_DIR`` environment variable to choose a
-different output root. The estimation and preprocessing may take some time.
+criterion paths, sensitivity table, and breakpoint-classification table to
+the console. No result CSV files are saved. The estimation and preprocessing
+may take some time.
 
 Run only the download and preprocessing step with:
 

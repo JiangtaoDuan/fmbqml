@@ -8,17 +8,22 @@ from fmbqml._utils.criteria import CRITERION_NAMES
 
 
 class _ResultFrame(pd.DataFrame):
-    """Data frame with a compact, left-aligned terminal display."""
+    """Data frame with compact terminal and notebook displays."""
 
     _metadata: ClassVar[list[str]] = ["_show_labels"]
 
-    def __repr__(self) -> str:
+    @property
+    def _constructor(self):
+        return _ResultFrame
+
+    def _display_frame(self) -> pd.DataFrame:
         display = pd.DataFrame(self)
         if not getattr(self, "_show_labels", True) and "label" in display:
             display = display.drop(columns="label")
-        display = display.rename(
-            columns={"factors_before": "before", "factors_after": "after"}
-        ).apply(lambda column: column.map(str))
+        return display
+
+    def __repr__(self) -> str:
+        display = self._display_frame().apply(lambda column: column.map(str))
         if display.empty:
             return (
                 "Empty DataFrame\nColumns: ["
@@ -33,6 +38,15 @@ class _ResultFrame(pd.DataFrame):
             index=False,
             justify="left",
             formatters=formatters,
+            max_rows=pd.get_option("display.max_rows"),
+            max_cols=pd.get_option("display.max_columns"),
+        )
+
+    def _repr_html_(self) -> str:
+        return self._display_frame().to_html(
+            index=False,
+            border=0,
+            justify="left",
             max_rows=pd.get_option("display.max_rows"),
             max_cols=pd.get_option("display.max_columns"),
         )
