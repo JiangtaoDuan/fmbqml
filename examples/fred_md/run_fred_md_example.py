@@ -16,44 +16,18 @@ Run from the repository root:
 
 """
 
-import sys
-from pathlib import Path
-
 import pandas as pd
 
-from examples.fred_md.download_data import download_and_preprocess
 from fmbqml import MultiBreakQML
 
-
-def _find_archive_root():
-    """Locate the replication archive containing the ``fred_md`` directory."""
-    script_dir = Path(__file__).resolve().parent
-    working_dir = Path.cwd().resolve()
-
-    candidates = (
-        script_dir.parent,
-        script_dir,
-        working_dir,
-        working_dir.parent,
-    )
-
-    for candidate in candidates:
-        if (candidate / "fred_md").is_dir():
-            return candidate
-
-    raise FileNotFoundError(
-        "Could not locate the replication archive root. Place this script "
-        "in the archive's replication/ directory and keep fred_md/ at the archive root."
-    )
+if __package__:
+    from .download_data import download_and_preprocess
+else:
+    from download_data import download_and_preprocess
 
 
 def main():
     """Run the Section 5.5 FRED-MD empirical application."""
-    project_root = _find_archive_root()
-
-    if str(project_root) not in sys.path:
-        sys.path.insert(0, str(project_root))
-
     # ------------------------------------------------------------------
     # 1. Download and preprocess the December 2025 FRED-MD vintage.
     # ------------------------------------------------------------------
