@@ -1,13 +1,21 @@
 """
-Download the December 2025 FRED-MD vintage and preprocess it for fmbqml.
+Load the December 2025 FRED-MD vintage and preprocess it for fmbqml.
+
+The data can be obtained in two ways (see DATA_SOURCE below):
+
+* "url":   download the original CSV from the Federal Reserve Bank of
+           St. Louis into memory (internet access required).
+* "local": read a CSV that you have downloaded manually from the same URL
+           and saved as examples/fred_md/data/FRED-MD_2025_12.csv.
+           The repository does not include this file.
+
+Both refer to the same vintage and go through the same preprocessing.
 
 This script:
-1. Downloads the original FRED-MD CSV into memory, including its
-   McCracken-Ng transformation-code row.
+1. Reads the original FRED-MD CSV, including its McCracken-Ng
+   transformation-code row.
 2. Calls prepare_fred_md() from the accompanying prepare_data.py.
 3. Returns the preprocessed panel with its monthly date index.
-
-The CSV is read from the fixed-vintage URL and kept in memory.
 """
 
 from __future__ import annotations
@@ -16,6 +24,7 @@ import sys
 import urllib.error
 import urllib.request
 from io import BytesIO
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -26,6 +35,17 @@ URL = (
     "frbstl/stlouisfed/research/fred-md/"
     "monthly/2025-12-md.csv"
 )
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+LOCAL_CSV_PATH = SCRIPT_DIR / "data" / "FRED-MD_2025_12.csv"
+
+# ---- Choose the data source ------------------------------------------------
+# Keep exactly one of the two lines below active; comment out the other.
+# This setting is used when download_and_preprocess() is called without a
+# `source` argument, e.g. by `python examples/fred_md/download_data.py`.
+DATA_SOURCE = "url"      # Option 1: download from the official URL
+# DATA_SOURCE = "local"  # Option 2: use examples/fred_md/data/FRED-MD_2025_12.csv
+# ----------------------------------------------------------------------------
 
 # Keep these settings consistent with the FRED-MD empirical application.
 MAX_FACTORS = 8
@@ -45,15 +65,46 @@ def _load_preprocessing_function():
     return prepare_fred_md
 
 
-def download_and_preprocess() -> pd.DataFrame:
-    print("[1/3] Downloading the fixed FRED-MD vintage: 2025-12")
-    print(f"      URL: {URL}")
-    try:
-        with urllib.request.urlopen(URL, timeout=180) as response:
-            source = BytesIO(response.read())
-    except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
-        raise ConnectionError(f"FRED-MD download failed from {URL}: {exc}") from exc
-    print("      Original CSV downloaded into memory.")
+def download_and_preprocess(source: str | None = None) -> pd.DataFrame:
+    """Load the 2025-12 FRED-MD vintage and return the preprocessed panel.
+
+    Parameters
+    ----------
+    source : {"url", "local"} or None, default None
+        "url" downloads the CSV from the official URL; "local" reads a
+        manually downloaded copy saved as
+        examples/fred_md/data/FRED-MD_2025_12.csv. None uses the
+        module-level DATA_SOURCE.
+    """
+    if source is None:
+        source = DATA_SOURCE
+    source = str(source).strip().lower()
+    if source not in {"url", "local"}:
+        raise ValueError(f"source must be 'url' or 'local', got {source!r}.")
+
+    if source == "local":
+        print("[1/3] Reading the fixed FRED-MD vintage (2025-12) from a local CSV")
+        if not LOCAL_CSV_PATH.is_file():
+            raise FileNotFoundError(
+                f"The local FRED-MD file was not found: {LOCAL_CSV_PATH}\n"
+                f"Download the December 2025 vintage manually from\n    {URL}\n"
+                "and save it under this name, or use source=\"url\"."
+            )
+        source = LOCAL_CSV_PATH
+        print(f"      File: {source}")
+    else:
+        print("[1/3] Downloading the fixed FRED-MD vintage: 2025-12")
+        print(f"      URL: {URL}")
+        try:
+            with urllib.request.urlopen(URL, timeout=180) as response:
+                source = BytesIO(response.read())
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            raise ConnectionError(
+                f"FRED-MD download failed from {URL}: {exc}\n"
+                "Alternatively, download the file manually and use "
+                "source=\"local\" (see examples/fred_md/README.md)."
+            ) from exc
+        print("      Original CSV downloaded into memory.")
 
     # Read the original file without dropping the transformation-code row.
     print("[2/3] Reading the original data and extracting transformation codes")
@@ -162,3 +213,5 @@ if __name__ == "__main__":
         download_and_preprocess()
     except ConnectionError as exc:
         sys.exit(f"Network error downloading FRED-MD: {exc}")
+    except FileNotFoundError as exc:
+        sys.exit(str(exc))

@@ -29,16 +29,18 @@ else:
 def main():
     """Run the Section 5.5 FRED-MD empirical application."""
     # ------------------------------------------------------------------
-    # 1. Download and preprocess the December 2025 FRED-MD vintage.
+    # 1. Load and preprocess the December 2025 FRED-MD vintage.
     # ------------------------------------------------------------------
     # The empirical script is self-contained: running it automatically
-    # executes the fixed-vintage download and the prepare_data.py pipeline.
+    # loads the fixed vintage and executes the prepare_data.py pipeline.
 
     print("Section 5.5: FRED-MD empirical application")
     print("Vintage: 2025-12")
-    print("Downloading and preprocessing FRED-MD...")
+    print("Loading and preprocessing FRED-MD...")
 
-    qml_panel = download_and_preprocess().copy()
+    # Choose the data source: keep one line active and comment out the other.
+    qml_panel = download_and_preprocess(source="url").copy()      # Option 1: download from the official URL
+    # qml_panel = download_and_preprocess(source="local").copy()  # Option 2: use examples/fred_md/data/FRED-MD_2025_12.csv
 
     if qml_panel.empty:
         raise ValueError("The preprocessed FRED-MD panel is empty.")

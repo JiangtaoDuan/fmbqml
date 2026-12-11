@@ -600,11 +600,30 @@ source distribution, so use a repository checkout to run this example.
 Data and preprocessing
 ^^^^^^^^^^^^^^^^^^^^^^
 
-The download script reads the fixed `December 2025 CSV vintage
+The example uses the fixed `December 2025 CSV vintage
 <https://www.stlouisfed.org/-/media/project/frbstl/stlouisfed/research/fred-md/monthly/2025-12-md.csv>`_
-directly from the Federal Reserve Bank of St. Louis. Internet access to the
-server is required; an unsuccessful download raises an error. The downloaded
-data and preprocessed panel are kept in memory.
+published by the Federal Reserve Bank of St. Louis. The data file is not
+included in the repository; it can be obtained in two ways, which give
+identical results:
+
+* **Download from the official URL** (default). The CSV is downloaded into
+  memory. Internet access is required; an unsuccessful download raises an
+  error.
+* **Use a manually downloaded CSV.** Download the file from the link above
+  and save it as ``examples/fred_md/data/FRED-MD_2025_12.csv``. No internet
+  access is then needed.
+
+To switch, keep one line active and comment out the other in
+``examples/fred_md/run_fred_md_example.py``:
+
+.. code-block:: python
+
+   qml_panel = download_and_preprocess(source="url").copy()      # Option 1: download from the official URL
+   # qml_panel = download_and_preprocess(source="local").copy()  # Option 2: use examples/fred_md/data/FRED-MD_2025_12.csv
+
+When ``examples/fred_md/download_data.py`` is run on its own, the source is set
+by the ``DATA_SOURCE`` lines near the top of that file. The data and
+preprocessed panel are kept in memory.
 
 The preprocessing workflow applies the transformation codes from the CSV,
 removes the first two observations, treats outliers, fills missing values with
@@ -643,7 +662,7 @@ also supply the panel directly:
    from examples.fred_md.download_data import download_and_preprocess
    from fmbqml import MultiBreakQML
 
-   panel = download_and_preprocess()
+   panel = download_and_preprocess()  # or download_and_preprocess(source="local")
    panel.index = panel.index.strftime("%Y-%m")
 
    model = MultiBreakQML(
